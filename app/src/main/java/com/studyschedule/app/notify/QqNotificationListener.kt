@@ -161,16 +161,37 @@ class QqNotificationListener : NotificationListenerService() {
             }
         }
 
-        private fun isSeen(context: Context, hash: String): Boolean =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getStringSet(KEY_SEEN, emptySet())?.contains(hash) == true
+        /** 去重窗口：只压住同一条通知的重复投递，过了这个时间同一句话仍然可以再入库 */
+        private const val SEEN_TTL_MS = 10 * 60 * 1000L
+        private const val SEEN_MAX = 80
+
+        private fun isSeen(context: Context, hash: String): Boolean {
+            val now = System.currentTimeMillis()
+            return readSeen(context).any { (h, ts) -> h == hash && now - ts < SEEN_TTL_MS }
+        }
 
         private fun remember(context: Context, hash: String) {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val seen = prefs.getStringSet(KEY_SEEN, emptySet())?.toMutableSet() ?: mutableSetOf()
-            seen.add(hash)
-            while (seen.size > 80) seen.remove(seen.first())
-            prefs.edit().putStringSet(KEY_SEEN, seen).apply()
+            val now = System.currentTimeMillis()
+            val kept = readSeen(context)
+                .filter { (_, ts) -> now - ts < SEEN_TTL_MS }
+                .toMutableList()
+            kept.add(hash to now)
+            while (kept.size > SEEN_MAX) kept.removeAt(0)
+            val encoded = kept.map { "${it.first}:${it.second}" }.toSet()
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putStringSet(KEY_SEEN, encoded).apply()
         }
+
+        /** 旧版本存的是纯 hash（无时间戳），按“已过期”处理，避免继续永久屏蔽 */
+        private fun readSeen(context: Context): List<Pair<String, Long>> =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getStringSet(KEY_SEEN, emptySet())
+                ?.mapNotNull { entry ->
+                    val sep = entry.lastIndexOf(':')
+                    if (sep <= 0) return@mapNotNull null
+                    val ts = entry.substring(sep + 1).toLongOrNull() ?: return@mapNotNull null
+                    entry.substring(0, sep) to ts
+                }
+                ?: emptyList()
     }
 }
