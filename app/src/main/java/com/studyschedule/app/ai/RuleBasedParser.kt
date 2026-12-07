@@ -45,7 +45,7 @@ object RuleBasedParser {
 
     /**
      * @param keepLongUndated 通知类来源专用。默认 false：既没日期又超过 120 字的文本会被丢弃，
-     *        用于过滤群聊里的长段闲聊。开启后这类文本会被保留为「时间信息不明确」，
+     *        用于过滤群聊里的长段闲聊。开启后这类文本会被保留为「时间等信息未定」，
      *        由用户在确认页自己判断要不要补日期——通知往往就是这种长文本，丢掉等于漏接。
      */
     fun parse(
@@ -61,7 +61,7 @@ object RuleBasedParser {
             if (eventKeywords.none { text.contains(it, ignoreCase = true) }) continue
 
             val isBroadcast = text.contains("@全体成员") || text.contains("全体成员")
-            // 没有明确日期时不臆造日期，统一归入“时间信息不明确”
+            // 没有明确日期时不臆造日期，统一归入「时间等信息未定」
             val time = findTime(text)
             val date = findDate(text, today)
             val longUndated = date == null && text.length > 120
@@ -122,7 +122,112 @@ object RuleBasedParser {
      */
     private fun buildTitle(text: String, lines: List<String>): String {
         val picked = pickTitleFromLines(lines) ?: pickTitleFromText(text) ?: ""
-        return sanitizeTitle(picked)
+        val cleaned = stripLeadingTime(picked)
+        return sanitizeTitle(summarizeTitle(text, lines, cleaned))
+    }
+
+    /** 事件名词：标题里出现这些词，说明这一句很可能在说"是什么事" */
+    private val eventNouns = listOf(
+        "报告", "讲座", "考试", "作业", "会议", "班会", "答辩", "比赛", "活动",
+        "问卷", "调研", "打卡", "报名", "提交", "上交", "实验", "论文", "汇报",
+        "宣讲", "招聘", "培训"
+    )
+
+    /** 以这些词开头的分句通常是说明性内容，不是标题 */
+    private val badHeadings = listOf("为", "现", "请", "根据", "按照", "为了", "各位", "同学", "大家", "特此", "如下")
+
+    private val clauseSplit = Regex("[，。；：！？\\n\\r]+")
+    private val metaLine = Regex("^(时间|地点|日期|主办|承办|联系人|电话|备注)[:：]?")
+
+    /**
+     * 标题概括。
+     *
+     * 老问题是"把第一句截 16 字当标题"：考试通知那种长文会得到「考试通知 为检验阶段性学习成果，进一步规范考…」，
+     * OCR 的海报会得到「ELECTRONIC INFORMATION」这种页眉。
+     *
+     * 这里改成打分挑选：事件名词、长度适中、结尾是「通知/公告/安排」的加分；
+     * 纯英文、说明句式、元信息行（时间：/地点：）减分；同分取更短的。
+     * 已由锚点选出的 [cleaned] 也参与打分，所以短标题不会被误改。
+     */
+    private fun summarizeTitle(text: String, lines: List<String>, cleaned: String): String {
+        val candidates = mutableListOf<String>()
+        if (cleaned.isNotBlank()) candidates.add(cleaned)
+        lines.forEach { line ->
+            expandHeading(line.trim()).forEach { if (it.length >= 2) candidates.add(it) }
+        }
+        clauseSplit.split(text).forEach { raw ->
+            expandHeading(raw.trim()).forEach { if (it.length >= 2) candidates.add(it) }
+        }
+        if (candidates.isEmpty()) return cleaned
+
+        val best = candidates.maxWithOrNull(
+            compareBy<String> { scoreTitle(it) }.thenByDescending { it.length }
+        ) ?: return cleaned
+        return best.trim().trim('，', '。', '、', '；', '：', ' ')
+    }
+
+    /** 「考试通知 为检验…」这种一空格分开的，把前半截「考试通知」单独当一个候选 */
+    private fun expandHeading(clause: String): List<String> {
+        val idx = clause.indexOf(' ')
+        if (idx in 1..8) {
+            val head = clause.substring(0, idx)
+            val rest = clause.substring(idx + 1).trim()
+            if (eventNouns.any { head.contains(it) } || head.endsWith("通知") ||
+                head.endsWith("公告") || head.endsWith("安排")
+            ) {
+                return if (rest.isEmpty()) listOf(head) else listOf(head, rest)
+            }
+        }
+        return listOf(clause)
+    }
+
+    private fun scoreTitle(candidate: String): Int {
+        if (candidate.isBlank()) return Int.MIN_VALUE
+        var score = 0
+        val hasChinese = candidate.any { it.code in 0x4E00..0x9FFF }
+        val hasLatin = candidate.any { it in 'A'..'Z' || it in 'a'..'z' }
+        if (hasLatin && !hasChinese) score -= 12
+        if (eventNouns.any { candidate.contains(it) }) score += 10
+        score += when {
+            candidate.length in 4..16 -> 6
+            candidate.length > 24 -> -6
+            else -> 0
+        }
+        if (badHeadings.any { candidate.startsWith(it) }) score -= 8
+        if (candidate.contains("通知如下") || candidate.contains("为准") || candidate.contains("须知")) score -= 10
+        if (metaLine.containsMatchIn(candidate)) score -= 10
+        if (candidate.endsWith("通知") || candidate.endsWith("公告") || candidate.endsWith("安排")) score += 6
+        return score
+    }
+
+    /** 行首的日期/时间表达式 */
+    private val leadingDate = Regex(
+        "^(?:\\d{4}年)?\\d{1,2}月\\d{1,2}[日号]?|^\\d{1,2}[./]\\d{1,2}|" +
+            "^(?:今天|明天|后天|大后天|本周|下周)(?:周[一二三四五六日天])?|" +
+            "^(?:周[一二三四五六日天]|星期[一二三四五六日天])"
+    )
+
+    /** 行首的时刻，如「下午3点」「晚7点半」「14:00」 */
+    private val leadingTime = Regex(
+        "^(?:上午|下午|中午|晚上|早上|凌晨|晚|早)\\s*\\d{1,2}\\s*[点:：]\\s*\\d{0,2}\\s*分?半?"
+    )
+
+    /**
+     * 标题里常带着时间前缀（「12月22日 下午3点 交物理实验报告」），
+     * 时间已经在日期/时间字段里了，标题再带一遍既冗余又挤压显示空间。
+     * 剥离后过短（如只剩「开会」）就保留原样，避免把标题削没。
+     */
+    private fun stripLeadingTime(input: String): String {
+        var text = input.trim()
+        var previous = ""
+        while (previous != text) {
+            previous = text
+            text = leadingDate.replace(text, "").trim()
+            text = leadingTime.replace(text, "").trim()
+            text = text.removePrefix("的").trim()
+        }
+        text = text.trimStart('，', '。', '、', '；', '：', ' ')
+        return if (text.length >= 4) text else input
     }
 
     private fun pickTitleFromLines(lines: List<String>): String? {
