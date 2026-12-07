@@ -78,7 +78,17 @@ object ScheduleCategory {
         )
     )
 
+    /**
+     * 学术类强词：出现即判为学习。
+     * 必须排在「小调查」之前——「中期检查」「毕业论文」这类通知里常夹着「调研/统计」等词，
+     * 若先命中 survey 会把整条论文任务错分到「小调查」。
+     */
+    private val academicStrong = listOf(
+        "论文", "毕业论文", "毕业设计", "中期检查", "开题", "文献综述", "结题报告", "查重"
+    )
+
     fun infer(text: String): String {
+        if (academicStrong.any { text.contains(it, ignoreCase = true) }) return LEARNING
         for ((category, words) in rules) {
             if (words.any { text.contains(it, ignoreCase = true) }) return category
         }
