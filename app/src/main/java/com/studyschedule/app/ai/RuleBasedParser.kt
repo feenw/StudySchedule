@@ -134,7 +134,11 @@ object RuleBasedParser {
     )
 
     /** 以这些词开头的分句通常是说明性内容，不是标题 */
-    private val badHeadings = listOf("为", "现", "请", "根据", "按照", "为了", "各位", "同学", "大家", "特此", "如下")
+    private val badHeadings = listOf(
+        "为", "现", "请", "根据", "按照", "为了", "各位", "同学", "大家", "特此", "如下",
+        // 祈使/动词开头的分句是正文说明，不是标题
+        "认真", "确保", "注意", "务必", "及时", "按时"
+    )
 
     private val clauseSplit = Regex("[，。；：！？\\n\\r]+")
     private val metaLine = Regex("^(时间|地点|日期|主办|承办|联系人|电话|备注)[:：]?")
@@ -197,6 +201,8 @@ object RuleBasedParser {
         if (candidate.contains("通知如下") || candidate.contains("为准") || candidate.contains("须知")) score -= 10
         if (metaLine.containsMatchIn(candidate)) score -= 10
         if (candidate.endsWith("通知") || candidate.endsWith("公告") || candidate.endsWith("安排")) score += 6
+        // 「关于……的通知」是公文标题主干，最像“这件事叫什么”
+        if (candidate.startsWith("关于") || candidate.startsWith("关于开展") || candidate.startsWith("关于做好")) score += 6
         return score
     }
 
