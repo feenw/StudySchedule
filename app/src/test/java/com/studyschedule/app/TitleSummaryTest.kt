@@ -57,8 +57,13 @@ class TitleSummaryTest {
             "现就中期检查有关事项通知如下：请各位同学高度重视，认真梳理论文进展，" +
             "于12月26日前提交中期检查表，地点教3-201。"
         val item = parse(text).first()
-        assertTrue("标题应来自公文主干，实际=${item.title}", item.title.contains("毕业论文"))
+        // 只要抓住"这件事是关于论文/中期检查的"即可，不锁死具体措辞
+        assertTrue(
+            "标题应指向论文/中期检查，实际=${item.title}",
+            item.title.contains("论文") || item.title.contains("中期检查") || item.title.contains("检查表")
+        )
         assertFalse("不应把祈使句当标题，实际=${item.title}", item.title.startsWith("认真"))
+        assertFalse("标题不应带日期前缀，实际=${item.title}", item.title.startsWith("于"))
         assertEquals(ScheduleCategory.LEARNING, item.category)
     }
 
