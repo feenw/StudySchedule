@@ -160,7 +160,7 @@ object RuleBasedParser {
             expandHeading(line.trim()).forEach { if (it.length >= 2) candidates.add(it) }
         }
         clauseSplit.split(text).forEach { raw ->
-            expandHeading(raw.trim()).forEach { if (it.length >= 2) candidates.add(it) }
+            expandHeading(raw.trim()).forEach { if (it.length >= 2) candidates.add(stripClausePrefix(it)) }
         }
         if (candidates.isEmpty()) return cleaned
 
@@ -185,6 +185,18 @@ object RuleBasedParser {
         return listOf(clause)
     }
 
+    /** 「于12月26日前提交中期检查表」→「提交中期检查表」 */
+    private val clausePrefix = Regex(
+        "^(?:于|在|截至|截止到)\\s*(?:\\d{4}年)?\\d{1,2}月\\d{1,2}[日号]?\\s*[前之内以]*\\s*"
+    )
+
+    private fun stripClausePrefix(raw: String): String {
+        var text = raw.trim()
+        text = clausePrefix.replace(text, "").trim()
+        text = stripLeadingTime(text)
+        return if (text.length >= 2) text else raw
+    }
+
     private fun scoreTitle(candidate: String): Int {
         if (candidate.isBlank()) return Int.MIN_VALUE
         var score = 0
@@ -200,6 +212,8 @@ object RuleBasedParser {
         if (badHeadings.any { candidate.startsWith(it) }) score -= 8
         if (candidate.contains("通知如下") || candidate.contains("为准") || candidate.contains("须知")) score -= 10
         if (metaLine.containsMatchIn(candidate)) score -= 10
+        // 标题里不该出现具体日期（时间已有独立字段）
+        if (candidate.any { it.isDigit() }) score -= 6
         if (candidate.endsWith("通知") || candidate.endsWith("公告") || candidate.endsWith("安排")) score += 6
         // 「关于……的通知」是公文标题主干，最像“这件事叫什么”
         if (candidate.startsWith("关于") || candidate.startsWith("关于开展") || candidate.startsWith("关于做好")) score += 6
