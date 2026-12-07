@@ -43,7 +43,16 @@ object RuleBasedParser {
         """(\d{1,2}\s*月\s*\d{1,2}|\d{4}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{1,2}|\d{1,2}\s*[./]\s*\d{1,2}|\d{1,2}\s*[:：]\s*\d{2}|今天|明天|后天|本周|下周|[周礼拜][一二三四五六日天])"""
     )
 
-    fun parse(messages: List<QqMessage>, today: LocalDate): List<ExtractedSchedule> {
+    /**
+     * @param keepLongUndated 通知类来源专用。默认 false：既没日期又超过 120 字的文本会被丢弃，
+     *        用于过滤群聊里的长段闲聊。开启后这类文本会被保留为「时间信息不明确」，
+     *        由用户在确认页自己判断要不要补日期——通知往往就是这种长文本，丢掉等于漏接。
+     */
+    fun parse(
+        messages: List<QqMessage>,
+        today: LocalDate,
+        keepLongUndated: Boolean = false
+    ): List<ExtractedSchedule> {
         val results = mutableListOf<ExtractedSchedule>()
         for (message in messages) {
             val text = message.text
@@ -55,7 +64,8 @@ object RuleBasedParser {
             // 没有明确日期时不臆造日期，统一归入“时间信息不明确”
             val time = findTime(text)
             val date = findDate(text, today)
-            if (date == null && text.length > 120) continue
+            val longUndated = date == null && text.length > 120
+            if (longUndated && !keepLongUndated) continue
 
             val endTime = findEndTime(text, time, date != null)
             val location = findLocation(text)
@@ -80,7 +90,12 @@ object RuleBasedParser {
                     category = ScheduleCategory.infer(text),
                     timeUnspecified = time == null || date == null,
                     undated = date == null,
-                    confidence = if (date == null) 0.2 else if (isBroadcast && time == null) 0.3 else 0.4
+                    confidence = when {
+                        longUndated -> 0.15
+                        date == null -> 0.2
+                        isBroadcast && time == null -> 0.3
+                        else -> 0.4
+                    }
                 )
             )
         }
