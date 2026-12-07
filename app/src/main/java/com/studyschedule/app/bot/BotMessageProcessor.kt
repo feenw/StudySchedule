@@ -149,8 +149,8 @@ class BotMessageProcessor(private val context: Context) {
         val undatedCount = parsed.count { it.undated }
         val reply = when {
             parsed.isEmpty() -> "已收到，但没识别到日程（需要包含日期和时间）"
-            undatedCount == parsed.size -> "已收到 ${parsed.size} 条，时间信息不明确，请在首页「时间信息不明确」里补充"
-            undatedCount > 0 -> "已记录 ${parsed.size - undatedCount} 条日程，另有 $undatedCount 条时间信息不明确"
+            undatedCount == parsed.size -> "已收到 ${parsed.size} 条，时间等信息未定，请在首页「时间等信息未定」里补充"
+            undatedCount > 0 -> "已记录 ${parsed.size - undatedCount} 条日程，另有 $undatedCount 条时间等信息未定"
             else -> "已记录 ${parsed.size} 条日程，可打开「学习日程助手」查看"
         }
         runCatching { QqBotApi.replyC2C(openId, messageId, reply) }
