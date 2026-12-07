@@ -1,0 +1,25 @@
+*.iml
+.gradle/
+.kotlin/
+build/
+/captures
+.externalNativeBuild
+.cxx
+
+# 本机环境与签名材料
+local.properties
+debug.keystore
+.idea/
+.DS_Store
+*.jks
+*.jks.enc
+*.keystore
+
+# 内部交接文档与基线产物，不进入公开仓库
+HANDOFF.md
+HANDOFF.txt
+backup/
+
+# 构建产物
+*.apk
+*.aab
