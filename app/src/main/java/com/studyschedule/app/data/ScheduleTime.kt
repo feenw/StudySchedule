@@ -28,6 +28,8 @@ object ScheduleTime {
         now: Long,
         zone: ZoneId = ZoneId.systemDefault()
     ): Boolean {
+        // 时间未定的条目，startTime 只是“创建时刻”，不能用来判断过期
+        if (item.undated) return false
         val end = effectiveEnd(item, zone) ?: item.startTime
         return end < now
     }
