@@ -52,7 +52,7 @@ class QqBotPullEngine(private val context: Context) {
                     acked += id
                     return@forEach
                 }
-                RuleBasedParser.parse(messages, today).forEach { extracted ->
+                RuleBasedParser.parse(messages, today, keepLongUndated = true).forEach { extracted ->
                     val entity = TaskPlanner.toEntity(extracted, sender, source = "qq-bot")
                     if (ScheduleDedupe.existsDuplicate(dao, entity)) return@forEach
                     var toInsert = entity
