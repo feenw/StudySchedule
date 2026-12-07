@@ -65,6 +65,9 @@ jobs:
           echo "$RUNNER_TOOL_CACHE/gradle-8.9/bin" >> "$GITHUB_PATH"
           "$RUNNER_TOOL_CACHE/gradle-8.9/bin/gradle" --version
 
+      - name: Unit tests
+        run: gradle --console=plain --no-daemon :app:testDebugUnitTest
+
       - name: Assemble debug APK
         run: gradle --console=plain --no-daemon :app:assembleDebug
 
