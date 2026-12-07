@@ -1,5 +1,8 @@
 # 学习日程助手 · StudySchedule
 
+[![Android CI](https://github.com/feenw/StudySchedule/actions/workflows/android.yml/badge.svg)](https://github.com/feenw/StudySchedule/actions/workflows/android.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 > 把 QQ 群里刷屏的作业通知、考试安排、会议时间，变成手机日历里一条不会漏的日程。
 
 一个纯离线的 Android 应用：从 QQ 群聊的**合并转发记录**、群**通知**、或**官方机器人**收到图片/文字，
