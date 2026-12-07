@@ -112,7 +112,8 @@ class BotMessageProcessor(private val context: Context) {
         }
 
         if (!usedVision) {
-            val ruleResult = RuleBasedParser.parse(messages, today)
+            // 用户主动发给机器人的内容：长文本即使没日期也保留，避免"发了却没反应"
+            val ruleResult = RuleBasedParser.parse(messages, today, keepLongUndated = true)
             parsed = ruleResult
 
             // B2：主题/时间/地点不明确时，用完整 OCR 原文交给 LLM 结构化
