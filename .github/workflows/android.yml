@@ -14,7 +14,7 @@ jobs:
   build:
     name: Assemble debug
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Checkout
@@ -34,10 +34,23 @@ jobs:
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+      - name: Cache Gradle
+        uses: actions/cache@v4
         with:
-          gradle-version: "8.9"
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-8.9-${{ hashFiles('**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: gradle-8.9-
+
+      # 不依赖 runner 预装的 gradle：AGP 8.7.3 要求 Gradle >= 8.9
+      - name: Install Gradle 8.9
+        run: |
+          set -e
+          curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          unzip -q /tmp/gradle.zip -d "$RUNNER_TOOL_CACHE"
+          echo "$RUNNER_TOOL_CACHE/gradle-8.9/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TOOL_CACHE/gradle-8.9/bin/gradle" --version
 
       - name: Assemble debug APK
         run: gradle --console=plain --no-daemon :app:assembleDebug
