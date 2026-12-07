@@ -54,10 +54,14 @@ android {
             // 有工程内 keystore 时用它签名（与 debug 同签名，便于覆盖安装）；
             // 否则生成未签名包，由使用者自行签名。
             signingConfigs.findByName("localDebug")?.let { signingConfig = it }
-            // 暂不开启 R8：Compose + kotlinx.serialization + ML Kit + Room 的组合需要逐项验证，
-            // 先保证 release 与 debug 行为完全一致；验证充分后再单独打开并回归。
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8：代码压缩 + 资源裁剪。保持规则见 proguard-rules.pro，
+            // 重点保留 WorkManager 反射构造的 Worker、通知监听服务、序列化器与 ML Kit。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 
