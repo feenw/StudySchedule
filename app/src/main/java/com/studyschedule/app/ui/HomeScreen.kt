@@ -80,6 +80,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.studyschedule.app.AppGraph
+import android.widget.Toast
+import com.studyschedule.app.notify.QqNotificationListener
+import kotlinx.coroutines.delay
 import com.studyschedule.app.data.ScheduleCategory
 import com.studyschedule.app.data.ScheduleItemEntity
 import com.studyschedule.app.data.ScheduleTime
@@ -137,6 +140,22 @@ fun HomeScreen(
     // 打开首页时自动解析剪贴板中新的 QQ 合并转发，省去手动点击
     LaunchedEffect(Unit) {
         viewModel.tryAutoImportClipboard()
+    }
+
+    // 通知抓取开着、但系统没有真正绑定监听服务时给个提示。
+    // 每次覆盖安装后 MIUI 都会解绑，表现为“通知照常弹，日程不进”，必须让用户看得见。
+    var listenerAlive by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        // 系统重新绑定监听服务实测要 10 秒左右（MIUI 上更慢），
+        // 观察 30 秒仍然连不上才提示，避免冷启动误报
+        repeat(60) {
+            delay(500)
+            if (QqNotificationListener.connected) {
+                listenerAlive = true
+                return@LaunchedEffect
+            }
+        }
+        listenerAlive = false
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -211,6 +230,46 @@ fun HomeScreen(
                             }
                         }
                     )
+                }
+
+                if (settings.qqNotifyCapture && !listenerAlive) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "通知抓取未生效",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Text(
+                                    text = "系统没有绑定监听服务（升级安装后常见）。" +
+                                        "QQ 通知能弹出但日程不会进来，点下面按钮修复。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        QqNotificationListener.requestRebind(context)
+                                        Toast.makeText(
+                                            context,
+                                            "已请求重新绑定，若仍无效请到系统设置里关闭再开启通知使用权",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                ) {
+                                    Text("立即修复")
+                                }
+                            }
+                        }
+                    }
                 }
 
                 item {
@@ -288,7 +347,8 @@ fun HomeScreen(
 
                     val filtered = schedules.filter { matchesFilter(it, filter) }
                     val now = System.currentTimeMillis()
-                    val upcomingAll = filtered.filter { !ScheduleTime.isPast(it, now) && !it.undated }
+                    // 时间未定的条目只进「时间等信息未定」分组，不能被当成“已过期”再渲染一次
+                    val upcomingAll = filtered.filter { !it.undated && !ScheduleTime.isPast(it, now) }
                     val xuexitongUpcoming = upcomingAll
                         .filter { it.source == "xuexitong" }
                         .sortedBy { it.endTime ?: it.startTime }
@@ -296,14 +356,14 @@ fun HomeScreen(
                         .filter { it.source != "xuexitong" }
                         .sortedBy { it.startTime }
                     val past = filtered
-                        .filter { ScheduleTime.isPast(it, now) }
+                        .filter { !it.undated && ScheduleTime.isPast(it, now) }
                         .sortedByDescending { it.startTime }
                     val undated = filtered.filter { it.undated }
 
                     if (sortMode == "deadline") {
                         if (undated.isNotEmpty()) {
                             item {
-                                SectionHeader("时间信息不明确", undated.size, collapseUndated) {
+                                SectionHeader("时间等信息未定", undated.size, collapseUndated) {
                                     collapseUndated = !collapseUndated
                                 }
                             }
@@ -332,7 +392,7 @@ fun HomeScreen(
                             ScheduleTime.effectiveEnd(it) ?: it.startTime
                         }
                         val pastSorted = filtered
-                            .filter { ScheduleTime.isPast(it, now) }
+                            .filter { !it.undated && ScheduleTime.isPast(it, now) }
                             .sortedByDescending { it.startTime }
                         if (upcomingSorted.isNotEmpty()) {
                             item {
@@ -375,7 +435,7 @@ fun HomeScreen(
                     } else {
                         if (undated.isNotEmpty()) {
                             item {
-                                SectionHeader("时间信息不明确", undated.size, collapseUndated) {
+                                SectionHeader("时间等信息未定", undated.size, collapseUndated) {
                                     collapseUndated = !collapseUndated
                                 }
                             }
@@ -902,7 +962,7 @@ private val dateFormatter = DateTimeFormatter.ofPattern("M月d日 EEE", Locale.C
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.CHINA)
 
 private fun displayTime(item: ScheduleItemEntity, zone: ZoneId): String {
-    if (item.undated) return "时间信息不明确（待补充）"
+    if (item.undated) return "时间等信息未定（待补充）"
     val start = Instant.ofEpochMilli(item.startTime).atZone(zone)
     val end = item.endTime?.let { Instant.ofEpochMilli(it).atZone(zone) }
     return if (!item.timeSpecified) {
