@@ -111,3 +111,12 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
+
+// 让单元测试的 println 与断言消息出现在 CI 日志里
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "skipped", "failed")
+        showStandardStreams = true
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
