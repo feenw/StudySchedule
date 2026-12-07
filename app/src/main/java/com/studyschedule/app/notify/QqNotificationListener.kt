@@ -71,7 +71,7 @@ class QqNotificationListener : NotificationListenerService() {
         scope.launch {
             val today = LocalDate.now()
             val messages = listOf(QqMessage(title.ifBlank { "QQ 群消息" }, text))
-            val extracted = RuleBasedParser.parse(messages, today)
+            val extracted = RuleBasedParser.parse(messages, today, keepLongUndated = true)
                 .filter { it.title.isNotBlank() }
             Log.i(TAG, "parsed=${extracted.size}")
             if (extracted.isEmpty()) {
