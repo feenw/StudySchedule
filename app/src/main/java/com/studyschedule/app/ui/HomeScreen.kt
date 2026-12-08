@@ -145,7 +145,17 @@ fun HomeScreen(
     // 通知抓取开着、但系统没有真正绑定监听服务时给个提示。
     // 每次覆盖安装后 MIUI 都会解绑，表现为“通知照常弹，日程不进”，必须让用户看得见。
     var listenerAlive by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    var resumeTick by remember { mutableStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        // 从系统设置里开关通知使用权回来后要重新判定，否则红卡不会消失
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(resumeTick) {
         // 系统重新绑定监听服务实测要 10 秒左右（MIUI 上更慢），
         // 观察 30 秒仍然连不上才提示，避免冷启动误报
         repeat(60) {
@@ -258,9 +268,14 @@ fun HomeScreen(
                                 OutlinedButton(
                                     onClick = {
                                         QqNotificationListener.requestRebind(context)
+                                        val opened = openNotificationListenerSettings(context)
                                         Toast.makeText(
                                             context,
-                                            "已请求重新绑定，若仍无效请到系统设置里关闭再开启通知使用权",
+                                            if (opened) {
+                                                "请在列表里找到「学习日程助手」并打开开关，返回后自动生效"
+                                            } else {
+                                                "已请求重新绑定；若无变化，请到系统设置 → 通知使用权里手动开关一次"
+                                            },
                                             Toast.LENGTH_LONG
                                         ).show()
                                     }
@@ -600,6 +615,29 @@ private fun matchesFilter(item: ScheduleItemEntity, filter: ScheduleFilter): Boo
         ScheduleFilter.QQ -> item.source.startsWith("qq")
         is ScheduleFilter.Category -> item.category == filter.key
     }
+
+/**
+ * 跳到系统「通知使用权」列表页。
+ * 不同 ROM 的入口不完全一致，逐个尝试；都打不开时返回 false，由调用方给出提示。
+ */
+private fun openNotificationListenerSettings(context: android.content.Context): Boolean {
+    val intents = listOf(
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+        Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"),
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    )
+    for (intent in intents) {
+        try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            return true
+        } catch (_: Exception) {
+            // 换下一个候选入口
+        }
+    }
+    return false
+}
 
 @Composable
 private fun FilterRow(
