@@ -21,8 +21,22 @@ class OcrPullWorker(
         if (!settings.ocrPullEnabled) return androidx.work.ListenableWorker.Result.success()
         if (!settings.ocrServerConfigured) return androidx.work.ListenableWorker.Result.success()
         val result = QqBotPullEngine(applicationContext).pull(settings)
-        if (result.error == null && result.inserted > 0) {
-            Notifications.showBotPull(applicationContext, result.inserted)
+        val now = System.currentTimeMillis()
+        settings.lastPullAt = now
+        when {
+            result.error != null -> {
+                settings.lastPullSummary = "失败：${result.error}"
+                // 每 15 分钟拉一次，失败通知节流到 2 小时一次，避免刷屏
+                if (now - settings.lastPullErrorNotifyAt > 2 * 60 * 60 * 1000L) {
+                    settings.lastPullErrorNotifyAt = now
+                    Notifications.showBotPullError(applicationContext, result.error)
+                }
+            }
+            result.inserted > 0 -> {
+                settings.lastPullSummary = "成功：新增 ${result.inserted} 条"
+                Notifications.showBotPull(applicationContext, result.inserted)
+            }
+            else -> settings.lastPullSummary = "成功：没有新消息"
         }
         return androidx.work.ListenableWorker.Result.success()
     }
