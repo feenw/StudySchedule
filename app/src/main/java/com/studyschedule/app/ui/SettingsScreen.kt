@@ -636,7 +636,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                     settings.ocrServerUrl = ocrServer
                     settings.ocrPullEnabled = ocrPull
                     SyncScheduler.schedule(context)
-                    OcrPullWorker.enqueueOnce(context)
+                    OcrPullWorker.enqueueOnce(context, force = true)
                     Toast.makeText(context, "已触发拉取，结果见下方", Toast.LENGTH_SHORT).show()
                 }
             ) {
