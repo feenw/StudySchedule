@@ -65,15 +65,15 @@ jobs:
           echo "$RUNNER_TOOL_CACHE/gradle-8.9/bin" >> "$GITHUB_PATH"
           "$RUNNER_TOOL_CACHE/gradle-8.9/bin/gradle" --version
 
-      - name: Unit tests
-        run: gradle --console=plain --no-daemon :app:testDebugUnitTest
+      # 测试与 release 合成一次调用：共用一个 daemon，省掉两次 JVM 冷启动与配置阶段。
+      # debug 只作为测试的编译产物，不再单独打包（我们从不安装 debug）。
+      - name: Unit tests + release APK (R8)
+        run: gradle --console=plain :app:testDebugUnitTest :app:assembleRelease
 
-      - name: Assemble debug APK
-        run: gradle --console=plain --no-daemon :app:assembleDebug
-
-      # release 走 R8 混淆 + 资源裁剪，单独编一次以验证 keep 规则是否足够
-      - name: Assemble release APK (R8)
-        run: gradle --console=plain --no-daemon :app:assembleRelease
+      # lint 实测占 release 构建 70% 时间（99s/143s），只在 PR 与手动触发时跑
+      - name: Lint (PR / 手动)
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        run: gradle --console=plain :app:lintDebug
 
       - name: Upload release APK
         if: success()
