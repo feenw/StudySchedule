@@ -111,6 +111,21 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(1004, notification)
     }
 
+    /** 拉取失败提示：否则用户只会看到"开了定时拉取却永远没反应" */
+    fun showBotPullError(context: Context, message: String) {
+        if (!canNotify(context)) return
+        val notification = NotificationCompat.Builder(context, CHANNEL_SYNC)
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle("电脑端拉取失败")
+            .setContentText(message.take(60))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context))
+            .build()
+        NotificationManagerCompat.from(context).notify(1005, notification)
+    }
+
     private fun openAppIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
