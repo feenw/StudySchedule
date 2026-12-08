@@ -91,7 +91,6 @@ fun GuideScreen(
                         Text("去设置")
                     }
                 }
-                }
             }
         }
     }
