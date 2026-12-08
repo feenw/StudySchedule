@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -568,7 +569,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                     Text("QQ 通知自动抓取")
                     Text(
                         text = "需授予通知使用权；仅抓取产生通知的消息。" +
-                            "小米/红米等机型还需在「自启动」里允许本应用，否则系统不会绑定监听服务",
+                            "小米/红米等机型还需在「自启动」里允许本应用，否则系统不会绑定监听服务。" +
+                            "覆盖安装后若出现「已授权但服务未连接」，把系统里的开关关掉再打开即可恢复。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -805,12 +807,35 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
             }
             val listenerEnabled = NotificationManagerCompat.getEnabledListenerPackages(context)
                 .contains(context.packageName)
+            // 授权 ≠ 连上：MIUI 覆盖安装后常保留授权却不重新绑定服务，
+            // 只查授权名单会显示 ✅，用户就以为在正常工作。
+            var listenerConnected by remember { mutableStateOf(QqNotificationListener.connected) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    listenerConnected = QqNotificationListener.connected
+                    delay(1500)
+                }
+            }
             val powerManager = context.getSystemService(PowerManager::class.java)
             val batteryIgnoring = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
 
             Text("${if (calGranted) "✅" else "❌"} 日历权限（必需）")
             Text("${if (notifGranted) "✅" else "❌"} 通知权限")
-            Text("${if (listenerEnabled) "✅" else "❌"} 通知使用权（可选）")
+            Text(
+                when {
+                    !listenerEnabled -> "❌ 通知使用权（可选）"
+                    !listenerConnected -> "⚠️ 通知使用权：已授权，但服务未连接（系统没绑定）"
+                    else -> "✅ 通知使用权（已连接）"
+                }
+            )
+            if (listenerEnabled && !listenerConnected) {
+                Text(
+                    text = "处理办法：先点「重新连接监听」；若无变化，到系统通知使用权页把「学习日程助手」的开关" +
+                        "关掉再打开一次，系统就会重新绑定。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text("${if (batteryIgnoring) "✅" else "⚠️"} 电池优化（推荐关闭）")
             Text("${if (apiKey.isBlank()) "⚠️" else "✅"} AI Key（推荐配置）")
             if (!calGranted) {
