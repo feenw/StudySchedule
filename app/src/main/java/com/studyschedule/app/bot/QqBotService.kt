@@ -58,6 +58,9 @@ class QqBotService : Service() {
                                 QqBotApi.replyC2C(openId, "", "机器人已关闭，如需打开请启动软件")
                             }
                         }
+                        // 自动停止时同步关闭设置里的开关，否则首页显示"已关闭"、
+                        // 设置里开关却是开的，状态自相矛盾
+                        com.studyschedule.app.AppGraph.settings.botEnabled = false
                         QqBotRuntime.setStatus("空闲 3 分钟，已自动停止")
                         stopSelf()
                         break
