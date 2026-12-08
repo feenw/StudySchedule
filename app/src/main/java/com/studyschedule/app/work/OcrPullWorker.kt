@@ -19,7 +19,12 @@ class OcrPullWorker(
     override suspend fun doWork(): androidx.work.ListenableWorker.Result {
         val settings = AppGraph.settings
         if (!settings.ocrPullEnabled) return androidx.work.ListenableWorker.Result.success()
-        if (!settings.ocrServerConfigured) return androidx.work.ListenableWorker.Result.success()
+        if (!settings.ocrServerConfigured) {
+            // 之前直接 return，点了「立即拉取」什么都不会发生；至少把原因记下来
+            settings.lastPullAt = System.currentTimeMillis()
+            settings.lastPullSummary = "失败：未填写服务器地址"
+            return androidx.work.ListenableWorker.Result.success()
+        }
         val result = QqBotPullEngine(applicationContext).pull(settings)
         val now = System.currentTimeMillis()
         settings.lastPullAt = now
