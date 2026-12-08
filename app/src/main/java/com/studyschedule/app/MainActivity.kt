@@ -107,10 +107,17 @@ private fun AppRoot() {
             )
         }
         composable("guide") {
+            // 从设置页进来的指引：本来就站在设置里，「去设置」没有意义，隐藏掉；
+            // 「开始使用」要真的回到首页，而不是简单返回上一级。
             GuideScreen(
-                onDone = { navController.popBackStack() },
+                onDone = {
+                    navController.navigate("home") {
+                        popUpTo("settings") { inclusive = true }
+                    }
+                },
                 onOpenSettings = { navController.popBackStack() },
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                showSettingsButton = false
             )
         }
         composable("home") {
