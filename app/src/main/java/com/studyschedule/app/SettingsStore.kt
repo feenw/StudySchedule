@@ -151,6 +151,21 @@ class SettingsStore(context: Context) {
         get() = sp.getBoolean(KEY_OCR_PULL, true)
         set(value) = sp.edit().putBoolean(KEY_OCR_PULL, value).apply()
 
+    /** 上次拉取的结果描述（失败原因也会写进来，供设置页展示，避免"开着却没反应"） */
+    var lastPullSummary: String
+        get() = sp.getString(KEY_PULL_SUMMARY, "") ?: ""
+        set(value) = sp.edit().putString(KEY_PULL_SUMMARY, value).apply()
+
+    /** 上次拉取发生时间（毫秒） */
+    var lastPullAt: Long
+        get() = sp.getLong(KEY_PULL_AT, 0L)
+        set(value) = sp.edit().putLong(KEY_PULL_AT, value).apply()
+
+    /** 上次因拉取失败发通知的时间，用于节流（每 15 分钟拉一次，不能每次都弹） */
+    var lastPullErrorNotifyAt: Long
+        get() = sp.getLong(KEY_PULL_ERR_NOTIFY_AT, 0L)
+        set(value) = sp.edit().putLong(KEY_PULL_ERR_NOTIFY_AT, value).apply()
+
     /** QQ 官方机器人 AppID（App 内直连） */
     var botAppId: String
         get() = sp.getString(KEY_BOT_APPID, DEFAULT_BOT_APPID) ?: DEFAULT_BOT_APPID
@@ -266,6 +281,9 @@ class SettingsStore(context: Context) {
         private const val KEY_QQ_NOTIFY = "qq_notify_capture"
         private const val KEY_OCR_SERVER = "ocr_server_url"
         private const val KEY_OCR_PULL = "ocr_pull_enabled"
+    private const val KEY_PULL_SUMMARY = "pull_summary"
+    private const val KEY_PULL_AT = "pull_at"
+    private const val KEY_PULL_ERR_NOTIFY_AT = "pull_err_notify_at"
         private const val KEY_BOT_APPID = "bot_app_id"
         private const val KEY_BOT_SECRET = "bot_app_secret"
         private const val KEY_BOT_ENABLED = "bot_enabled"
