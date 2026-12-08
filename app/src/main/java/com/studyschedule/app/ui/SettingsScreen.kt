@@ -637,10 +637,30 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                     settings.ocrPullEnabled = ocrPull
                     SyncScheduler.schedule(context)
                     OcrPullWorker.enqueueOnce(context)
-                    Toast.makeText(context, "已触发拉取", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "已触发拉取，结果见下方", Toast.LENGTH_SHORT).show()
                 }
             ) {
                 Text("立即拉取")
+            }
+            // 把上次拉取结果摆出来：失败原因、时间都看得见，不再"开了却没反应"
+            val pullSummary = settings.lastPullSummary
+            if (pullSummary.isNotBlank()) {
+                val at = settings.lastPullAt
+                val timeText = if (at > 0L) {
+                    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+                        .format(java.util.Date(at))
+                } else {
+                    ""
+                }
+                Text(
+                    text = "上次拉取${if (timeText.isEmpty()) "" else "（$timeText）"}：$pullSummary",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (pullSummary.startsWith("失败")) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
             }
 
             HorizontalDivider()
