@@ -6,6 +6,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.studyschedule.app.AppGraph
 import com.studyschedule.app.notify.Notifications
 import com.studyschedule.app.sync.QqBotPullEngine
@@ -18,11 +19,14 @@ class OcrPullWorker(
 
     override suspend fun doWork(): androidx.work.ListenableWorker.Result {
         val settings = AppGraph.settings
-        if (!settings.ocrPullEnabled) return androidx.work.ListenableWorker.Result.success()
+        // 「立即拉取」是显式操作，即使定时开关是关的也要执行一次，
+        // 否则按钮点了毫无反应（和之前的「立即修复」同一类问题）
+        val force = inputData.getBoolean(KEY_FORCE, false)
+        if (!settings.ocrPullEnabled && !force) return androidx.work.ListenableWorker.Result.success()
         if (!settings.ocrServerConfigured) {
             // 之前直接 return，点了「立即拉取」什么都不会发生；至少把原因记下来
             settings.lastPullAt = System.currentTimeMillis()
-            settings.lastPullSummary = "失败：未填写服务器地址"
+            settings.lastPullSummary = "失败：服务器地址无效（未填写或仍是默认占位值）"
             return androidx.work.ListenableWorker.Result.success()
         }
         val result = QqBotPullEngine(applicationContext).pull(settings)
@@ -49,11 +53,16 @@ class OcrPullWorker(
     companion object {
         const val UNIQUE_NAME = "qq-bot-pull-now"
 
-        fun enqueueOnce(context: Context) {
+        private const val KEY_FORCE = "force"
+
+        fun enqueueOnce(context: Context, force: Boolean = false) {
+            val request = OneTimeWorkRequestBuilder<OcrPullWorker>()
+                .setInputData(workDataOf(KEY_FORCE to force))
+                .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_NAME,
                 ExistingWorkPolicy.REPLACE,
-                OneTimeWorkRequestBuilder<OcrPullWorker>().build()
+                request
             )
         }
     }
