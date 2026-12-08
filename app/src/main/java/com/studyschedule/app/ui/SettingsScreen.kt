@@ -602,9 +602,15 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
             HorizontalDivider()
 
             Text(
-                text = "QQ 机器人拉取（本地 OCR）",
+                text = "电脑端转发（可选，默认不用）",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "图片识别用的是手机本地 OCR（ML Kit 中文模型），已内置、不需要任何配置。" +
+                    "下面这一项只在你有一台常开电脑、想让它代收机器人消息时才需要填。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedTextField(
                 value = ocrServer,
@@ -618,7 +624,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("定时拉取")
                     Text(
-                        text = "每 15 分钟从电脑端 OCR 服务拉取机器人消息",
+                        text = "每 15 分钟从电脑端拉取一次机器人消息",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
