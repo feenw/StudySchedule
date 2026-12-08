@@ -271,7 +271,8 @@ fun HomeScreen(
                                 )
                                 Text(
                                     text = "系统没有绑定监听服务（升级安装后常见）。" +
-                                        "QQ 通知能弹出但日程不会进来，点下面按钮修复。",
+                                        "QQ 通知能弹出但日程不会进来。点「立即修复」后，" +
+                                        "请把「学习日程助手」的开关关掉再打开一次。",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
