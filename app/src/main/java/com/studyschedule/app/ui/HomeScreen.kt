@@ -82,6 +82,11 @@ import androidx.compose.ui.unit.dp
 import com.studyschedule.app.AppGraph
 import android.widget.Toast
 import com.studyschedule.app.notify.QqNotificationListener
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.DisposableEffect
+import android.provider.Settings
 import kotlinx.coroutines.delay
 import com.studyschedule.app.data.ScheduleCategory
 import com.studyschedule.app.data.ScheduleItemEntity
