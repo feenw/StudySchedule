@@ -153,9 +153,14 @@ fun HomeScreen(
     var resumeTick by remember { mutableStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
-        // 从系统设置里开关通知使用权回来后要重新判定，否则红卡不会消失
+        // 从系统设置里开关通知使用权回来后要重新判定，否则红卡不会消失。
+        // 同时主动请求一次重绑：覆盖安装后 MIUI 会解绑且不自动恢复，
+        // 只在启动时请求一次是不够的（用户可能只是切回前台）。
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+            if (event == Lifecycle.Event.ON_RESUME) {
+                QqNotificationListener.requestRebind(context)
+                resumeTick++
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
