@@ -165,6 +165,12 @@ fun HomeScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    // 机器人空闲自动停止后，设置里的开关已被同步关闭；这里跟着刷新，
+    // 避免首页开关状态与实际运行状态不一致
+    LaunchedEffect(resumeTick, botRunning) {
+        botOn = AppGraph.settings.botEnabled
+    }
+
     LaunchedEffect(resumeTick) {
         // 系统重新绑定监听服务实测要 10 秒左右（MIUI 上更慢），
         // 观察 30 秒仍然连不上才提示，避免冷启动误报
