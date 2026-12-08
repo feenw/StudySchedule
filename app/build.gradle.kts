@@ -65,6 +65,12 @@ android {
         }
     }
 
+    lint {
+        // 实测 lintVital 占 release 构建约 70% 时间（99s/143s），而 R8 只要 3s。
+        // 每次 push 都跑不划算，改为只在 PR 与手动触发时跑（见 workflow）。
+        checkReleaseBuilds = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
