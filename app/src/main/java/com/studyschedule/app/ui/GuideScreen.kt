@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.dp
 fun GuideScreen(
     onDone: () -> Unit,
     onOpenSettings: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** 从设置页进入时已经在设置里，隐藏「去设置」避免一个点了没变化的按钮 */
+    showSettingsButton: Boolean = true
 ) {
     Scaffold(
         topBar = {
@@ -84,8 +86,11 @@ fun GuideScreen(
                 Button(onClick = onDone, modifier = Modifier.weight(1f)) {
                     Text("开始使用")
                 }
-                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
-                    Text("去设置")
+                if (showSettingsButton) {
+                    OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
+                        Text("去设置")
+                    }
+                }
                 }
             }
         }
