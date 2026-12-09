@@ -89,6 +89,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import android.provider.Settings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.studyschedule.app.data.ScheduleCategory
 import com.studyschedule.app.data.ScheduleItemEntity
 import com.studyschedule.app.data.ScheduleTime
