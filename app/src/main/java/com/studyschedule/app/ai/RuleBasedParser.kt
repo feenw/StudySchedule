@@ -1,7 +1,5 @@
 package com.studyschedule.app.ai
 
-import android.util.Log
-
 import com.studyschedule.app.data.ScheduleCategory
 import com.studyschedule.app.textimport.QqMessage
 import java.time.LocalDate
@@ -70,10 +68,7 @@ object RuleBasedParser {
             if (longUndated && !keepLongUndated) continue
             // 通知/机器人通道会把"含事件关键词"的对话也带进来（提问、答疑、闲聊），
             // 这里要求文本具备公告特征，否则丢弃
-            if (keepLongUndated && !looksLikeAnnouncement(text)) {
-                Log.i("RuleParser", "skip: 非公告内容（提问/对话）")
-                continue
-            }
+            if (keepLongUndated && !looksLikeAnnouncement(text)) continue
 
             val endTime = findEndTime(text, time, date != null)
             val location = findLocation(text)
@@ -218,7 +213,7 @@ object RuleBasedParser {
     )
 
     /** 「某某: 」这种引述他人发言的开头 */
-    private val speakerPrefix = Regex("^\\S{1,14}\\s*[:：]\\s*")
+    private val speakerPrefix = Regex("^[^:：\\n]{1,16}[:：]\\s*")
 
     /**
      * 判定文本是否具备公告特征。
