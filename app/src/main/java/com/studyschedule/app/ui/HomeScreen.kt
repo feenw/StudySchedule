@@ -86,6 +86,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import android.provider.Settings
 import kotlinx.coroutines.delay
 import com.studyschedule.app.data.ScheduleCategory
@@ -149,6 +150,7 @@ fun HomeScreen(
 
     // 通知抓取开着、但系统没有真正绑定监听服务时给个提示。
     // 每次覆盖安装后 MIUI 都会解绑，表现为“通知照常弹，日程不进”，必须让用户看得见。
+    val scope = rememberCoroutineScope()
     var listenerAlive by remember { mutableStateOf(true) }
     var resumeTick by remember { mutableStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -284,17 +286,36 @@ fun HomeScreen(
                                 )
                                 OutlinedButton(
                                     onClick = {
+                                        // 权限通常早已授予，问题是系统没有绑定服务。
+                                        // 因此先请求重绑并等待结果：成功就直接提示，不再把用户丢到通知使用权页；
+                                        // 仍失败才说明真实原因（后台/自启动限制）并跳到应用详情页。
                                         QqNotificationListener.requestRebind(context)
-                                        val opened = openNotificationListenerSettings(context)
-                                        Toast.makeText(
-                                            context,
-                                            if (opened) {
-                                                "请在列表里找到「学习日程助手」并打开开关，返回后自动生效"
+                                        scope.launch {
+                                            var recovered = false
+                                            repeat(10) {
+                                                delay(500)
+                                                if (QqNotificationListener.connected) {
+                                                    recovered = true
+                                                    return@launch
+                                                }
+                                            }
+                                            if (recovered) {
+                                                listenerAlive = true
+                                                Toast.makeText(
+                                                    context,
+                                                    "监听服务已恢复",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
                                             } else {
-                                                "已请求重新绑定；若无变化，请到系统设置 → 通知使用权里手动开关一次"
-                                            },
-                                            Toast.LENGTH_LONG
-                                        ).show()
+                                                Toast.makeText(
+                                                    context,
+                                                    "通知使用权已授予，但系统未绑定服务。" +
+                                                        "请在接下来的页面中允许自启动与后台运行",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                                openAppDetailSettings(context)
+                                            }
+                                        }
                                     }
                                 ) {
                                     Text("立即修复")
@@ -637,6 +658,14 @@ private fun matchesFilter(item: ScheduleItemEntity, filter: ScheduleFilter): Boo
  * 跳到系统「通知使用权」列表页。
  * 不同 ROM 的入口不完全一致，逐个尝试；都打不开时返回 false，由调用方给出提示。
  */
+/** 跳到本应用的系统详情页（MIUI 的自启动、后台限制都在这里） */
+private fun openAppDetailSettings(context: android.content.Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        .setData(android.net.Uri.fromParts("package", context.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
+
 private fun openNotificationListenerSettings(context: android.content.Context): Boolean {
     val intents = listOf(
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
