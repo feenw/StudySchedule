@@ -24,9 +24,13 @@ class TitleSummaryTest {
 
     private fun parse(text: String, lines: List<String> = emptyList()): List<ScheduleItemView> =
         RuleBasedParser.parse(listOf(QqMessage("群友", text, lines = lines)), today, keepLongUndated = true)
-            .map { ScheduleItemView(it.title, it.category) }
+            .map { ScheduleItemView(it.title, it.category, it.location) }
 
-    private data class ScheduleItemView(val title: String, val category: String)
+    private data class ScheduleItemView(
+        val title: String,
+        val category: String,
+        val location: String? = null
+    )
 
     @Test
     fun `长通知取公文标题主干而不是首句截断`() {
@@ -89,15 +93,19 @@ class TitleSummaryTest {
     @Test
     fun `公告内容仍然正常入库`() {
         val text = "各位同学好！拟定于12月10日（周四）下午16:30在信息学部1教301教室" +
-            "召开电子信息学院2026级本科生年级大会，请大家准时到场参会。"
+            "召开电子信息学院2026级本科生年级大会，会上将布置期末考试相关事宜，请大家准时到场参会。"
         val item = parse(text).first()
-        assertTrue("应识别出时间", item.title.isNotBlank())
+        assertTrue("应识别出标题", item.title.isNotBlank())
     }
 
     @Test
     fun `班级编号不会被当成地点`() {
-        val item = parse("12月10日 下午16:30 在信息学部1教301教室（26创新、2601-2605班）召开年级大会").first()
-        assertTrue("标题不应为空", item.title.isNotBlank())
+        val text = "12月10日 下午16:30 在信息学部1教301教室（26创新、2601-2605班）" +
+            "召开年级大会，会上布置期末考试相关事宜。"
+        val item = parse(text).first()
+        val location = item.location.orEmpty()
+        assertFalse("班级编号不应作为地点，实际=$location", location.contains("班"))
+        assertFalse("班级编号不应作为地点，实际=$location", location.contains("创新"))
     }
 
     @Test
