@@ -124,6 +124,11 @@ class CalendarWriter(
 
         val values = eventValues(item, calendarId)
 
+        // 写入前先查重：同一日历里已有「同名 + 同起始时间」的事件就直接复用，
+        // 否则反复同步/重新导入会在系统日历里堆出大量重复事件
+        val dtStart = values.getAsLong(CalendarContract.Events.DTSTART)
+        findExistingEvent(calendarId, item.title, dtStart)?.let { return@withContext it }
+
         val eventUri = runCatching {
             context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
         }.getOrNull() ?: return@withContext null
@@ -172,5 +177,61 @@ class CalendarWriter(
                 arrayOf(eventId.toString())
             ) > 0
         }.getOrDefault(false)
+    }
+
+    /** 同一日历中「同名 + 同起始时间」的既有事件 ID */
+    private fun findExistingEvent(calendarId: Long, title: String, dtStart: Long): Long? {
+        if (dtStart <= 0L) return null
+        return runCatching {
+            context.contentResolver.query(
+                CalendarContract.Events.CONTENT_URI,
+                arrayOf(CalendarContract.Events._ID),
+                "${CalendarContract.Events.CALENDAR_ID} = ? AND " +
+                    "${CalendarContract.Events.TITLE} = ? AND " +
+                    "${CalendarContract.Events.DTSTART} = ? AND " +
+                    "${CalendarContract.Events.DELETED} = 0",
+                arrayOf(calendarId.toString(), title, dtStart.toString()),
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else null
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * 清理本应用写入的重复事件：按「日历 + 标题 + 起始时间」分组，每组只保留最早的一条。
+     * 仅处理描述中带有本应用标记的事件，不会触碰用户自己的日程。
+     */
+    suspend fun deleteDuplicateEvents(): Int = withContext(Dispatchers.IO) {
+        val groups = mutableMapOf<Triple<Long, String, Long>, MutableList<Long>>()
+        runCatching {
+            context.contentResolver.query(
+                CalendarContract.Events.CONTENT_URI,
+                arrayOf(
+                    CalendarContract.Events._ID,
+                    CalendarContract.Events.CALENDAR_ID,
+                    CalendarContract.Events.TITLE,
+                    CalendarContract.Events.DTSTART
+                ),
+                "${CalendarContract.Events.DESCRIPTION} LIKE ? AND ${CalendarContract.Events.DELETED} = 0",
+                arrayOf("%学习日程助手%"),
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(0)
+                    val calendarId = cursor.getLong(1)
+                    val title = cursor.getString(2) ?: ""
+                    val dtStart = cursor.getLong(3)
+                    groups.getOrPut(Triple(calendarId, title, dtStart)) { mutableListOf() }.add(id)
+                }
+            }
+        }
+        var removed = 0
+        groups.values.filter { it.size > 1 }.forEach { ids ->
+            ids.sorted().drop(1).forEach { eventId ->
+                if (deleteEvent(eventId)) removed++
+            }
+        }
+        removed
     }
 }
