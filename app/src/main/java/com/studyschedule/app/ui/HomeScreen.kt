@@ -308,13 +308,15 @@ fun HomeScreen(
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             } else {
+                                                // 实测：在 MIUI 上 requestRebind 无效，
+                                                // 唯一有效的恢复方式是在系统「通知使用权」页把开关关掉再打开。
+                                                // 因此这里必须回到该页面，而不是应用详情页（那里没有这个开关）。
                                                 Toast.makeText(
                                                     context,
-                                                    "通知使用权已授予，但系统未绑定服务。" +
-                                                        "请在接下来的页面中允许自启动与后台运行",
+                                                    "系统未绑定监听服务。请在接下来的页面里把「学习日程助手」的开关关掉再打开",
                                                     Toast.LENGTH_LONG
                                                 ).show()
-                                                openAppDetailSettings(context)
+                                                openNotificationListenerSettings(context)
                                             }
                                         }
                                     }
@@ -659,14 +661,6 @@ private fun matchesFilter(item: ScheduleItemEntity, filter: ScheduleFilter): Boo
  * 跳到系统「通知使用权」列表页。
  * 不同 ROM 的入口不完全一致，逐个尝试；都打不开时返回 false，由调用方给出提示。
  */
-/** 跳到本应用的系统详情页（MIUI 的自启动、后台限制都在这里） */
-private fun openAppDetailSettings(context: android.content.Context) {
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-        .setData(android.net.Uri.fromParts("package", context.packageName, null))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
-}
-
 private fun openNotificationListenerSettings(context: android.content.Context): Boolean {
     val intents = listOf(
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
