@@ -17,6 +17,7 @@ object SyncScheduler {
     const val REMINDER_WORK = "deadline-reminder-check"
     const val OCR_PULL_WORK = "qq-bot-ocr-pull"
     const val CLEANUP_WORK = "expired-cleanup"
+    const val LISTENER_KEEPALIVE_WORK = "notification-listener-keepalive"
 
     /**
      * 重新对齐后台任务。
@@ -29,6 +30,20 @@ object SyncScheduler {
         Notifications.ensureChannels(context)
         val settings = AppGraph.settings
         val workManager = WorkManager.getInstance(context)
+
+        // 通知监听保活：已授权但未绑定时自动请求重绑（最短周期 15 分钟）
+        if (settings.qqNotifyCapture) {
+            val keepAlive = PeriodicWorkRequestBuilder<ListenerKeepAliveWorker>(
+                15, TimeUnit.MINUTES
+            ).build()
+            workManager.enqueueUniquePeriodicWork(
+                LISTENER_KEEPALIVE_WORK,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                keepAlive
+            )
+        } else {
+            workManager.cancelUniqueWork(LISTENER_KEEPALIVE_WORK)
+        }
 
         if (settings.syncEnabled && settings.xuexitongCookie.isNotBlank()) {
             val request = PeriodicWorkRequestBuilder<PeriodicSyncWorker>(
