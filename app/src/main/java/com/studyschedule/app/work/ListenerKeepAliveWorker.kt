@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.core.app.NotificationManagerCompat
 import com.studyschedule.app.AppGraph
+import com.studyschedule.app.notify.Notifications
 import com.studyschedule.app.notify.QqNotificationListener
 
 /**
@@ -29,6 +30,13 @@ class ListenerKeepAliveWorker(
 
         if (!QqNotificationListener.connected) {
             QqNotificationListener.requestRebind(applicationContext)
+            // 实测 MIUI 会忽略 requestRebind，只有系统侧开关能恢复。
+            // 因此同时提醒用户，节流为每 2 小时最多一次，避免刷屏。
+            val now = System.currentTimeMillis()
+            if (now - settings.lastListenerBrokenNotifyAt > 2 * 60 * 60 * 1000L) {
+                settings.lastListenerBrokenNotifyAt = now
+                Notifications.showListenerBroken(applicationContext)
+            }
         }
         return androidx.work.ListenableWorker.Result.success()
     }
