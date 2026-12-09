@@ -161,6 +161,11 @@ class SettingsStore(context: Context) {
         get() = sp.getLong(KEY_PULL_AT, 0L)
         set(value) = sp.edit().putLong(KEY_PULL_AT, value).apply()
 
+    /** 上次因监听服务未绑定而提醒用户的时间（2 小时节流） */
+    var lastListenerBrokenNotifyAt: Long
+        get() = sp.getLong(KEY_LISTENER_BROKEN_AT, 0L)
+        set(value) = sp.edit().putLong(KEY_LISTENER_BROKEN_AT, value).apply()
+
     /** 上次因拉取失败发通知的时间，用于节流（每 15 分钟拉一次，不能每次都弹） */
     var lastPullErrorNotifyAt: Long
         get() = sp.getLong(KEY_PULL_ERR_NOTIFY_AT, 0L)
@@ -284,6 +289,7 @@ class SettingsStore(context: Context) {
     private const val KEY_PULL_SUMMARY = "pull_summary"
     private const val KEY_PULL_AT = "pull_at"
     private const val KEY_PULL_ERR_NOTIFY_AT = "pull_err_notify_at"
+    private const val KEY_LISTENER_BROKEN_AT = "listener_broken_at"
         private const val KEY_BOT_APPID = "bot_app_id"
         private const val KEY_BOT_SECRET = "bot_app_secret"
         private const val KEY_BOT_ENABLED = "bot_enabled"
