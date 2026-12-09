@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -109,6 +110,32 @@ object Notifications {
             .setContentIntent(openAppIntent(context))
             .build()
         NotificationManagerCompat.from(context).notify(1004, notification)
+    }
+
+    /**
+     * 通知抓取失效提醒。
+     * 用户通常不会一直开着 App，仅靠首页红卡很容易错过；
+     * 监听服务未绑定时主动发一条通知，点击直达系统通知使用权页面。
+     */
+    fun showListenerBroken(context: Context) {
+        if (!canNotify(context)) return
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pending = PendingIntent.getActivity(
+            context,
+            1006,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_SYNC)
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle("通知抓取未生效")
+            .setContentText("点击进入通知使用权页面，把「学习日程助手」的开关关掉再打开")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        NotificationManagerCompat.from(context).notify(1006, notification)
     }
 
     /** 拉取失败提示：否则用户只会看到"开了定时拉取却永远没反应" */
