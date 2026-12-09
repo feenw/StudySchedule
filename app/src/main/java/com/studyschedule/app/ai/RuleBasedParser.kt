@@ -1,5 +1,7 @@
 package com.studyschedule.app.ai
 
+import android.util.Log
+
 import com.studyschedule.app.data.ScheduleCategory
 import com.studyschedule.app.textimport.QqMessage
 import java.time.LocalDate
@@ -66,6 +68,12 @@ object RuleBasedParser {
             val date = findDate(text, today)
             val longUndated = date == null && text.length > 120
             if (longUndated && !keepLongUndated) continue
+            // 通知/机器人通道会把"含事件关键词"的对话也带进来（提问、答疑、闲聊），
+            // 这里要求文本具备公告特征，否则丢弃
+            if (keepLongUndated && !looksLikeAnnouncement(text)) {
+                Log.i("RuleParser", "skip: 非公告内容（提问/对话）")
+                continue
+            }
 
             val endTime = findEndTime(text, time, date != null)
             val location = findLocation(text)
@@ -195,6 +203,35 @@ object RuleBasedParser {
         text = clausePrefix.replace(text, "").trim()
         text = stripLeadingTime(text)
         return if (text.length >= 2) text else raw
+    }
+
+    /** 提问/对话特征：出现这些说明是聊天而不是通知 */
+    private val dialogueMarkers = listOf(
+        "吗？", "吗?", "？", "?", "有没有", "怎么", "如何", "请问", "是不是",
+        "能不能", "要不要", "可不可以", "多少", "哪里", "为什么"
+    )
+
+    /** 公告特征：出现这些说明是在通知一件事 */
+    private val announcementMarkers = listOf(
+        "@全体成员", "全体成员", "通知", "公告", "各位同学", "请大家", "务必",
+        "截止", "请于", "定于", "拟定于", "召开", "举行", "参加", "参会", "上交", "提交"
+    )
+
+    /** 「某某: 」这种引述他人发言的开头 */
+    private val speakerPrefix = Regex("^\\S{1,14}\\s*[:：]\\s*")
+
+    /**
+     * 判定文本是否具备公告特征。
+     * 规则：既没有公告特征、又带提问/对话特征的一律视为闲聊；
+     * 纯引述（"助教 XXX: …"）且无公告特征同样视为对话。
+     */
+    private fun looksLikeAnnouncement(text: String): Boolean {
+        val hasAnnouncement = announcementMarkers.any { text.contains(it) }
+        if (hasAnnouncement) return true
+        if (dialogueMarkers.any { text.contains(it) }) return false
+        if (speakerPrefix.containsMatchIn(text)) return false
+        // 无任何特征时保守放行，交给后续规则与用户确认
+        return true
     }
 
     private fun scoreTitle(candidate: String): Int {
@@ -441,7 +478,12 @@ object RuleBasedParser {
             val match = pattern.find(text) ?: continue
             val raw = match.groupValues.getOrNull(1).orEmpty().ifBlank { match.value }
             val cleaned = raw.trim().trim('，', '。', '；', ',', '.', '、', '：', ':', '（', '）', '(', ')')
-            if (cleaned.length in 2..24) return cleaned.replace(Regex("\\s+"), "")
+            if (cleaned.length !in 2..24) continue
+            val normalized = cleaned.replace(Regex("\\s+"), "")
+            // 括号里的班级/编号（如「26创新」「2601-2605班」）不是地点
+            if (normalized.matches(Regex("^\\d{1,6}[A-Za-z\\u4e00-\\u9fa5]{0,4}(班|创新|级|届)?$"))) continue
+            if (normalized.contains("班") || normalized.contains("级")) continue
+            return normalized
         }
         return null
     }
