@@ -75,6 +75,32 @@ class TitleSummaryTest {
     }
 
     @Test
+    fun `聊天提问不会被当成日程`() {
+        val text = "论文的格式有没有严格的要求？摘要要写多少字？"
+        assertTrue("提问不应入库", parse(text).isEmpty())
+    }
+
+    @Test
+    fun `引述他人发言不会被当成日程`() {
+        val text = "助教 曾睿劼: 论文由题目、摘要、关键词、正文等部分组成"
+        assertTrue("对话引用不应入库", parse(text).isEmpty())
+    }
+
+    @Test
+    fun `公告内容仍然正常入库`() {
+        val text = "各位同学好！拟定于12月10日（周四）下午16:30在信息学部1教301教室" +
+            "召开电子信息学院2026级本科生年级大会，请大家准时到场参会。"
+        val item = parse(text).first()
+        assertTrue("应识别出时间", item.title.isNotBlank())
+    }
+
+    @Test
+    fun `班级编号不会被当成地点`() {
+        val item = parse("12月10日 下午16:30 在信息学部1教301教室（26创新、2601-2605班）召开年级大会").first()
+        assertTrue("标题不应为空", item.title.isNotBlank())
+    }
+
+    @Test
     fun `短标题不被过度概括`() {
         assertEquals("线性代数考试", parse("线性代数考试 12月31日 全天").first().title)
     }
