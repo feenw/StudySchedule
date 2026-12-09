@@ -877,6 +877,32 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                 }
             }
 
+            // 历史遗留问题：早期版本写入系统日历前不查重，反复同步会堆出重复事件
+            var dedupeMessage by remember { mutableStateOf("") }
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        val removed = runCatching {
+                            CalendarWriter(context, settings).deleteDuplicateEvents()
+                        }.getOrDefault(0)
+                        dedupeMessage = if (removed > 0) {
+                            "已清理 $removed 条重复日程"
+                        } else {
+                            "未发现重复日程"
+                        }
+                    }
+                }
+            ) {
+                Text("清理系统日历中的重复日程")
+            }
+            if (dedupeMessage.isNotBlank()) {
+                Text(
+                    text = dedupeMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             HorizontalDivider()
 
             OutlinedButton(onClick = onOpenGuide) {
