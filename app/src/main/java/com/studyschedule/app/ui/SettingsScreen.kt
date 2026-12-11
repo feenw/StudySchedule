@@ -43,6 +43,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.studyschedule.app.bot.QqBotApi
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -725,23 +728,82 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                 )
             }
 
+            // 进入页面时若还没有号码，自动向机器人接口取一次，用户无需输入
+            var botName by remember { mutableStateOf(settings.botName) }
+            var fetchingProfile by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                if (botContact.isBlank() && botAppId.isNotBlank() && botSecret.isNotBlank()) {
+                    fetchingProfile = true
+                    val profile = withContext(Dispatchers.IO) {
+                        runCatching { QqBotApi.fetchProfile(botAppId, botSecret) }.getOrNull()
+                    }
+                    fetchingProfile = false
+                    if (profile != null) {
+                        botName = profile.name
+                        settings.botName = profile.name
+                        if (profile.uin.isNotBlank()) {
+                            botContact = profile.uin
+                            settings.botContact = profile.uin
+                        }
+                    }
+                }
+            }
+
+            if (botName.isNotBlank() || botContact.isNotBlank()) {
+                Text(
+                    text = "机器人：${botName.ifBlank { "未命名" }}" +
+                        if (botContact.isNotBlank()) "（QQ ${botContact}）" else "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             OutlinedTextField(
                 value = botContact,
                 onValueChange = {
                     botContact = it
                     settings.botContact = it
                 },
-                label = { Text("机器人 QQ 号或名称") },
-                placeholder = { Text("例如：学习日程助手") },
+                label = { Text("机器人 QQ 号") },
+                placeholder = { Text("自动获取，也可手动填写") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (botContact.isBlank()) {
+            if (fetchingProfile) {
                 Text(
-                    text = "首次使用请在这里填一次机器人的 QQ 号或名称，填好后所有用户都能一键复制。",
+                    text = "正在自动获取机器人信息…",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            if (botContact.isBlank()) {
+                Text(
+                    text = "未能自动获取（需要联网）。可稍后重试，或手动填写机器人的 QQ 号。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            fetchingProfile = true
+                            val profile = withContext(Dispatchers.IO) {
+                                runCatching { QqBotApi.fetchProfile(botAppId, botSecret) }.getOrNull()
+                            }
+                            fetchingProfile = false
+                            if (profile != null) {
+                                botName = profile.name
+                                settings.botName = profile.name
+                                if (profile.uin.isNotBlank()) {
+                                    botContact = profile.uin
+                                    settings.botContact = profile.uin
+                                }
+                            } else {
+                                Toast.makeText(context, "获取失败，请检查网络", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                ) {
+                    Text("重新获取")
+                }
             } else {
                 OutlinedButton(
                     onClick = {
