@@ -21,7 +21,11 @@ object QqBotApi {
      * 名称取 username，QQ 号从 share_url 的 robot_uin 参数解析。
      */
     fun fetchProfile(appId: String, secret: String): BotProfile? {
-        val token = fetchToken(appId, secret) ?: return null
+        val token = fetchToken(appId, secret)
+        if (token == null) {
+            Log.w("QqBot", "profile: 取 token 失败 appId=${appId.take(4)}*** secretBlank=${secret.isBlank()}")
+            return null
+        }
         return fetchProfileWithToken(token)
     }
 
@@ -32,17 +36,24 @@ object QqBotApi {
             .header("Authorization", "QQBot $token")
             .get()
             .build()
-        return runCatching {
+        return try {
             http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
                 val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    Log.w("QqBot", "profile: /users/@me ${response.code} ${body.take(120)}")
+                    return@use null
+                }
                 val json = JSONObject(body)
                 val name = json.optString("username")
                 val share = json.optString("share_url")
                 val uin = Regex("robot_uin=(\\d+)").find(share)?.groupValues?.getOrNull(1).orEmpty()
+                Log.i("QqBot", "profile: name=$name uin=$uin")
                 if (name.isBlank() && uin.isBlank()) null else BotProfile(name, uin)
             }
-        }.getOrNull()
+        } catch (e: Exception) {
+            Log.w("QqBot", "profile: 请求异常 ${e.javaClass.simpleName} ${e.message}")
+            null
+        }
     }
 
     private fun fetchToken(appId: String, secret: String): String? {
@@ -54,13 +65,19 @@ object QqBotApi {
             .url("https://bots.qq.com/app/getAppAccessToken")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        return runCatching {
+        return try {
             http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                JSONObject(response.body?.string().orEmpty()).optString("access_token")
-                    .takeIf { it.isNotBlank() }
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    Log.w("QqBot", "profile: token ${response.code} ${body.take(120)}")
+                    return@use null
+                }
+                JSONObject(body).optString("access_token").takeIf { it.isNotBlank() }
             }
-        }.getOrNull()
+        } catch (e: Exception) {
+            Log.w("QqBot", "profile: token 异常 ${e.javaClass.simpleName} ${e.message}")
+            null
+        }
     }
 
     fun replyC2C(openId: String, msgId: String, content: String) {
