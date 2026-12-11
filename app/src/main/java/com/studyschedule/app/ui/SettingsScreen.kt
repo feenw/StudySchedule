@@ -2,6 +2,8 @@ package com.studyschedule.app.ui
 
 import android.Manifest
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -100,6 +102,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
     var botSecret by remember { mutableStateOf(settings.botSecret) }
     var botEnabled by remember { mutableStateOf(settings.botEnabled) }
     var botAutoStart by remember { mutableStateOf(settings.botAutoStart) }
+    var botContact by remember { mutableStateOf(settings.botContact) }
     var visionImage by remember { mutableStateOf(settings.visionImageEnabled) }
     var visionBase by remember { mutableStateOf(settings.visionApiBaseUrl) }
     var visionKey by remember { mutableStateOf(settings.visionApiKey) }
@@ -665,94 +668,176 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
 
             HorizontalDivider()
 
+            // ===== QQ 机器人：面向新手的引导式配置 =====
             Text(
-                text = "QQ 机器人（App 内直连，不依赖电脑）",
+                text = "QQ 机器人（推荐）",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            OutlinedTextField(
-                value = botAppId,
-                onValueChange = { botAppId = it },
-                label = { Text("AppID") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = botSecret,
-                onValueChange = { botSecret = it },
-                label = { Text("ClientSecret") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("启动机器人客户端")
-                    Text(
-                        text = "保持 App 运行即可接收私聊消息，图片用本地 OCR",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = botEnabled,
-                    onCheckedChange = { enabled ->
-                        settings.botAppId = botAppId
-                        settings.botSecret = botSecret
-                        settings.botEnabled = enabled
-                        botEnabled = enabled
-                        val serviceIntent = Intent(context, QqBotService::class.java)
-                        if (enabled) {
-                            ContextCompat.startForegroundService(context, serviceIntent)
-                        } else {
-                            context.stopService(serviceIntent)
-                        }
-                    }
-                )
-            }
             Text(
-                text = "状态：$botStatus",
+                text = "私聊机器人就能把群消息变成日程，图片也能识别。不需要电脑，也不需要填写任何密钥。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            OutlinedButton(
+
+            val botRunning = botStatus.startsWith("运行中") || botStatus.contains("已鉴权")
+            Text(
+                text = "状态：$botStatus",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (botRunning) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+
+            Button(
                 onClick = {
+                    settings.botAppId = botAppId
+                    settings.botSecret = botSecret
+                    val enable = !botEnabled
+                    settings.botEnabled = enable
+                    botEnabled = enable
                     val serviceIntent = Intent(context, QqBotService::class.java)
-                    context.stopService(serviceIntent)
-                    ContextCompat.startForegroundService(context, serviceIntent)
-                }
-            ) {
-                Text("重启机器人客户端")
-            }
-            OutlinedButton(
-                onClick = {
-                    val intent = Intent(
-                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:${context.packageName}")
-                    )
-                    runCatching { context.startActivity(intent) }
-                        .onFailure {
-                            Toast.makeText(context, "无法打开电池优化设置", Toast.LENGTH_SHORT).show()
-                        }
-                }
-            ) {
-                Text("关闭电池优化（推荐，防后台冻结）")
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("打开应用自动拉起机器人")
-                    Text(
-                        text = "关闭后可在首页开关手动启动",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = botAutoStart,
-                    onCheckedChange = {
-                        botAutoStart = it
-                        settings.botAutoStart = it
+                    if (enable) {
+                        ContextCompat.startForegroundService(context, serviceIntent)
+                        Toast.makeText(context, "机器人已启动，去 QQ 私聊它吧", Toast.LENGTH_SHORT).show()
+                    } else {
+                        context.stopService(serviceIntent)
                     }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (botEnabled) "停止机器人" else "启动机器人")
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "三步开始使用",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
                 )
+                Text("① 点击上方「启动机器人」", style = MaterialTheme.typography.bodySmall)
+                Text("② 复制下方机器人号码，在 QQ 里搜索并私聊它", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = "③ 把群消息「合并转发」给它，或直接发文字、图片",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            OutlinedTextField(
+                value = botContact,
+                onValueChange = {
+                    botContact = it
+                    settings.botContact = it
+                },
+                label = { Text("机器人 QQ 号或名称") },
+                placeholder = { Text("例如：学习日程助手") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (botContact.isBlank()) {
+                Text(
+                    text = "首次使用请在这里填一次机器人的 QQ 号或名称，填好后所有用户都能一键复制。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                OutlinedButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("机器人", botContact))
+                        val launch = context.packageManager
+                            .getLaunchIntentForPackage("com.tencent.mobileqq")
+                        if (launch != null) {
+                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(launch) }
+                        }
+                        Toast.makeText(
+                            context,
+                            "已复制「$botContact」，请在 QQ 中搜索并私聊",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("复制号码并打开 QQ")
+                }
+            }
+            Text(
+                text = "提示：机器人空闲 3 分钟后会自动停止，需要时回来点一下「启动机器人」即可。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // 进阶设置：默认折叠，避免新手面对一堆密钥字段
+            var showBotAdvanced by remember { mutableStateOf(false) }
+            TextButton(onClick = { showBotAdvanced = !showBotAdvanced }) {
+                Text(if (showBotAdvanced) "收起进阶设置" else "进阶设置（使用自己的机器人）")
+            }
+            if (showBotAdvanced) {
+                Text(
+                    text = "应用已内置可用的机器人凭据，一般无需修改。只有自建机器人时才需要填写下面两项。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = botAppId,
+                    onValueChange = { botAppId = it },
+                    label = { Text("AppID") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = botSecret,
+                    onValueChange = { botSecret = it },
+                    label = { Text("ClientSecret") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    onClick = {
+                        settings.botAppId = botAppId
+                        settings.botSecret = botSecret
+                        val serviceIntent = Intent(context, QqBotService::class.java)
+                        context.stopService(serviceIntent)
+                        ContextCompat.startForegroundService(context, serviceIntent)
+                        Toast.makeText(context, "已按新凭据重启机器人", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("保存凭据并重启机器人")
+                }
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                        runCatching { context.startActivity(intent) }
+                            .onFailure {
+                                Toast.makeText(context, "无法打开电池优化设置", Toast.LENGTH_SHORT).show()
+                            }
+                    }
+                ) {
+                    Text("关闭电池优化（推荐，防后台冻结）")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("打开应用自动拉起机器人")
+                        Text(
+                            text = "关闭后可在首页开关手动启动",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = botAutoStart,
+                        onCheckedChange = {
+                            botAutoStart = it
+                            settings.botAutoStart = it
+                        }
+                    )
+                }
             }
 
             HorizontalDivider()
