@@ -171,6 +171,14 @@ class SettingsStore(context: Context) {
         get() = sp.getLong(KEY_PULL_ERR_NOTIFY_AT, 0L)
         set(value) = sp.edit().putLong(KEY_PULL_ERR_NOTIFY_AT, value).apply()
 
+    /**
+     * 机器人联系方式（QQ 号或名称），用于设置页引导用户去 QQ 里找到它。
+     * 由管理员填写一次，所有用户开箱即可看到「复制并打开 QQ」。
+     */
+    var botContact: String
+        get() = sp.getString(KEY_BOT_CONTACT, "") ?: ""
+        set(value) = sp.edit().putString(KEY_BOT_CONTACT, value.trim()).apply()
+
     /** QQ 官方机器人 AppID（App 内直连） */
     var botAppId: String
         get() = sp.getString(KEY_BOT_APPID, DEFAULT_BOT_APPID) ?: DEFAULT_BOT_APPID
@@ -290,7 +298,8 @@ class SettingsStore(context: Context) {
     private const val KEY_PULL_AT = "pull_at"
     private const val KEY_PULL_ERR_NOTIFY_AT = "pull_err_notify_at"
     private const val KEY_LISTENER_BROKEN_AT = "listener_broken_at"
-        private const val KEY_BOT_APPID = "bot_app_id"
+        private const val KEY_BOT_CONTACT = "bot_contact"
+    private const val KEY_BOT_APPID = "bot_app_id"
         private const val KEY_BOT_SECRET = "bot_app_secret"
         private const val KEY_BOT_ENABLED = "bot_enabled"
         private const val KEY_CLEANUP_DAYS = "auto_cleanup_days"
