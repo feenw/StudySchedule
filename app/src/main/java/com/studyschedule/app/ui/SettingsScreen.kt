@@ -747,15 +747,33 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                     onClick = {
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
                         clipboard?.setPrimaryClip(ClipData.newPlainText("机器人", botContact))
-                        val launch = context.packageManager
-                            .getLaunchIntentForPackage("com.tencent.mobileqq")
-                        if (launch != null) {
-                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            runCatching { context.startActivity(launch) }
+                        // QQ 的入口 Activity 不带 LAUNCHER 类别，getLaunchIntentForPackage 会返回 null，
+                        // 因此按「包名 + LAUNCHER → 显式入口 → 系统查询」逐个尝试
+                        val candidates = listOfNotNull(
+                            Intent(Intent.ACTION_MAIN)
+                                .setPackage("com.tencent.mobileqq")
+                                .addCategory(Intent.CATEGORY_LAUNCHER),
+                            Intent().setClassName(
+                                "com.tencent.mobileqq",
+                                "com.tencent.mobileqq.activity.SplashActivity"
+                            ),
+                            context.packageManager.getLaunchIntentForPackage("com.tencent.mobileqq")
+                        )
+                        var opened = false
+                        for (candidate in candidates) {
+                            candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            if (runCatching { context.startActivity(candidate) }.isSuccess) {
+                                opened = true
+                                break
+                            }
                         }
                         Toast.makeText(
                             context,
-                            "已复制「$botContact」，请在 QQ 中搜索并私聊",
+                            if (opened) {
+                                "已复制「$botContact」，请在 QQ 中搜索并私聊"
+                            } else {
+                                "已复制「$botContact」，请手动打开 QQ 搜索并私聊"
+                            },
                             Toast.LENGTH_LONG
                         ).show()
                     },
