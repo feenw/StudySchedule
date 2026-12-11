@@ -68,7 +68,15 @@ fun GuideScreen(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            GuideItem("QQ 机器人（推荐）", "AppID 已内置，首页绿色开关启动后，把合并转发私聊给机器人即可导入；图片用本地 OCR，不消耗 Token")
+            GuideItem(
+                "QQ 机器人（推荐）",
+                "无需填写任何密钥。在「设置 → QQ 机器人」里点「启动机器人」，复制机器人号码到 QQ 搜索并私聊，" +
+                    "把群消息合并转发给它即可导入；图片用本地 OCR，不消耗 Token"
+            )
+            GuideItem(
+                "机器人三步走",
+                "① 启动机器人 → ② 复制号码并在 QQ 中搜索私聊 → ③ 发送文字、图片或合并转发。空闲 3 分钟会自动停止"
+            )
             GuideItem("学习通", "扫码登录一次，之后自动同步作业与考试")
             GuideItem("通知使用权", "抓取 QQ 通知里的关键消息")
             GuideItem("AI Key（推荐）", "配置后可用大模型更准确地解析复杂消息；不配置则用本地规则，不消耗 Token")
