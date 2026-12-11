@@ -33,23 +33,6 @@ jobs:
             echo "::warning::未配置 SIGNING_KEYSTORE_B64，release 包将未签名"
           fi
 
-      # 机器人凭据从仓库 Secret 注入，保证产出的安装包开箱即用，
-      # 用户无需在设置里填写任何密钥（凭据本身不进入版本库）
-      - name: Inject bot credentials
-        env:
-          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
-          BOT_APP_SECRET: ${{ secrets.BOT_APP_SECRET }}
-        run: |
-          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_APP_SECRET" ]; then
-            {
-              echo "BOT_APP_ID=$BOT_APP_ID"
-              echo "BOT_APP_SECRET=$BOT_APP_SECRET"
-            } > local.properties
-            echo "bot credentials injected"
-          else
-            echo "::warning::未配置 BOT_APP_ID / BOT_APP_SECRET，安装包将不含内置机器人凭据"
-          fi
-
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
