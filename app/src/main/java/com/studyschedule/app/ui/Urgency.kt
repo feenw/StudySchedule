@@ -28,4 +28,10 @@ object Urgency {
         val hours = remainingMs / 3_600_000L
         return if (hours < 24L) "今天截止" else "剩 ${hours / 24} 天截止"
     }
+
+    /** 只有开始时间、没有截止时刻的事件用"开始"措辞 */
+    fun startLabel(remainingMs: Long): String {
+        val hours = remainingMs / 3_600_000L
+        return if (hours < 24L) "今天开始" else "${hours / 24} 天后开始"
+    }
 }
