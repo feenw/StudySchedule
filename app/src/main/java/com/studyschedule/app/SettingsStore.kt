@@ -179,6 +179,11 @@ class SettingsStore(context: Context) {
         get() = sp.getString(KEY_BOT_CONTACT, "") ?: ""
         set(value) = sp.edit().putString(KEY_BOT_CONTACT, value.trim()).apply()
 
+    /** 机器人显示名称（自动获取，供界面展示） */
+    var botName: String
+        get() = sp.getString(KEY_BOT_NAME, "") ?: ""
+        set(value) = sp.edit().putString(KEY_BOT_NAME, value.trim()).apply()
+
     /** QQ 官方机器人 AppID（App 内直连） */
     var botAppId: String
         get() = sp.getString(KEY_BOT_APPID, DEFAULT_BOT_APPID) ?: DEFAULT_BOT_APPID
@@ -299,6 +304,7 @@ class SettingsStore(context: Context) {
     private const val KEY_PULL_ERR_NOTIFY_AT = "pull_err_notify_at"
     private const val KEY_LISTENER_BROKEN_AT = "listener_broken_at"
         private const val KEY_BOT_CONTACT = "bot_contact"
+    private const val KEY_BOT_NAME = "bot_name"
     private const val KEY_BOT_APPID = "bot_app_id"
         private const val KEY_BOT_SECRET = "bot_app_secret"
         private const val KEY_BOT_ENABLED = "bot_enabled"
