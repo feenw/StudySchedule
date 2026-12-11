@@ -22,6 +22,21 @@ object ScheduleTime {
         return endDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
     }
 
+    /**
+     * 警示与提醒使用的截止时刻。
+     *
+     * 只有开始时间的日程（会议、考试、讲座等）此前拿不到截止时刻，
+     * 导致临期既不显示红/橙警示，也不会发提醒。这里退化为开始时间。
+     * 时间未定的条目 startTime 只是创建时刻，不参与判定。
+     */
+    fun warnDeadline(
+        item: ScheduleItemEntity,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): Long? {
+        if (item.undated) return null
+        return effectiveEnd(item, zone) ?: item.startTime
+    }
+
     /** 是否已经过期（全天日程按当天结束判断） */
     fun isPast(
         item: ScheduleItemEntity,
