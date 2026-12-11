@@ -25,7 +25,7 @@ class DeadlineCheckWorker(
         val dao = AppGraph.database.scheduleDao()
         // 多取一天：全天日程的 endTime 是当天 00:00，需要靠 effectiveEnd 补到 23:59:59
         dao.getUpcomingDeadlines(now - DAY_MS).forEach { item ->
-            val end = ScheduleTime.effectiveEnd(item) ?: return@forEach
+            val end = ScheduleTime.warnDeadline(item) ?: return@forEach
             if (end <= now) return@forEach
             val remaining = end - now
             val stage = when {
@@ -35,10 +35,11 @@ class DeadlineCheckWorker(
                 else -> 0
             }
             if (stage > item.notifiedStage) {
+                val suffix = if (item.endTime == null) "开始" else "截止"
                 val label = when (stage) {
-                    1 -> "3 天内截止"
-                    2 -> "24 小时内截止"
-                    else -> "3 小时内截止"
+                    1 -> "3 天内$suffix"
+                    2 -> "24 小时内$suffix"
+                    else -> "3 小时内$suffix"
                 }
                 Notifications.showDeadline(applicationContext, item, label)
                 dao.updateNotifiedStage(item.id, stage)
