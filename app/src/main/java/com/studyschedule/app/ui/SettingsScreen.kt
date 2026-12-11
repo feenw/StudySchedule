@@ -106,6 +106,12 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
     var botEnabled by remember { mutableStateOf(settings.botEnabled) }
     var botAutoStart by remember { mutableStateOf(settings.botAutoStart) }
     var botContact by remember { mutableStateOf(settings.botContact) }
+    var botName by remember { mutableStateOf(settings.botName) }
+    var verifying by remember { mutableStateOf(false) }
+    // 凭据齐全即视为已配置；不再内置凭据，改为用户自建
+    var botConfigured by remember {
+        mutableStateOf(settings.botAppId.isNotBlank() && settings.botSecret.isNotBlank())
+    }
     var visionImage by remember { mutableStateOf(settings.visionImageEnabled) }
     var visionBase by remember { mutableStateOf(settings.visionApiBaseUrl) }
     var visionKey by remember { mutableStateOf(settings.visionApiKey) }
@@ -671,198 +677,41 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
 
             HorizontalDivider()
 
-            // ===== QQ 机器人：面向新手的引导式配置 =====
+            // ===== QQ 机器人：需用户自建，一次配置后零输入使用 =====
             Text(
-                text = "QQ 机器人（推荐）",
+                text = "QQ 机器人（需自建）",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "私聊机器人就能把群消息变成日程，图片也能识别。不需要电脑，也不需要填写任何密钥。",
+                text = "机器人需要你自己在 QQ 开放平台创建一个（约 3 分钟），之后私聊它就能把群消息变成日程。" +
+                    "每人独立一个机器人，互不干扰。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            val botRunning = botStatus.startsWith("运行中") || botStatus.contains("已鉴权")
-            Text(
-                text = "状态：$botStatus",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (botRunning) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-
-            Button(
-                onClick = {
-                    // 只在非空时写回，避免误把已有凭据覆盖成空
-                    if (botAppId.isNotBlank()) settings.botAppId = botAppId
-                    if (botSecret.isNotBlank()) settings.botSecret = botSecret
-                    val enable = !botEnabled
-                    settings.botEnabled = enable
-                    botEnabled = enable
-                    val serviceIntent = Intent(context, QqBotService::class.java)
-                    if (enable) {
-                        ContextCompat.startForegroundService(context, serviceIntent)
-                        Toast.makeText(context, "机器人已启动，去 QQ 私聊它吧", Toast.LENGTH_SHORT).show()
-                    } else {
-                        context.stopService(serviceIntent)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (botEnabled) "停止机器人" else "启动机器人")
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // 第一步：没有凭据时给出创建指引与输入框
+            if (!botConfigured) {
                 Text(
-                    text = "三步开始使用",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text("① 点击上方「启动机器人」", style = MaterialTheme.typography.bodySmall)
-                Text("② 复制下方机器人号码，在 QQ 里搜索并私聊它", style = MaterialTheme.typography.bodySmall)
-                Text(
-                    text = "③ 把群消息「合并转发」给它，或直接发文字、图片",
+                    text = "① 打开 QQ 开放平台，创建机器人",
                     style = MaterialTheme.typography.bodySmall
                 )
-            }
-
-            // 进入页面时若还没有号码，自动向机器人接口取一次，用户无需输入
-            var botName by remember { mutableStateOf(settings.botName) }
-            var fetchingProfile by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) {
-                if (botContact.isBlank() && botAppId.isNotBlank() && botSecret.isNotBlank()) {
-                    fetchingProfile = true
-                    val profile = withContext(Dispatchers.IO) {
-                        runCatching { QqBotApi.fetchProfile(botAppId, botSecret) }.getOrNull()
-                    }
-                    fetchingProfile = false
-                    if (profile != null) {
-                        botName = profile.name
-                        settings.botName = profile.name
-                        if (profile.uin.isNotBlank()) {
-                            botContact = profile.uin
-                            settings.botContact = profile.uin
-                        }
-                    }
-                }
-            }
-
-            if (botName.isNotBlank() || botContact.isNotBlank()) {
-                Text(
-                    text = "机器人：${botName.ifBlank { "未命名" }}" +
-                        if (botContact.isNotBlank()) "（QQ ${botContact}）" else "",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            OutlinedTextField(
-                value = botContact,
-                onValueChange = {
-                    botContact = it
-                    settings.botContact = it
-                },
-                label = { Text("机器人 QQ 号") },
-                placeholder = { Text("自动获取，也可手动填写") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (fetchingProfile) {
-                Text(
-                    text = "正在自动获取机器人信息…",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (botContact.isBlank()) {
-                Text(
-                    text = "未能自动获取（需要联网）。可稍后重试，或手动填写机器人的 QQ 号。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 OutlinedButton(
                     onClick = {
-                        scope.launch {
-                            fetchingProfile = true
-                            val profile = withContext(Dispatchers.IO) {
-                                runCatching { QqBotApi.fetchProfile(botAppId, botSecret) }.getOrNull()
-                            }
-                            fetchingProfile = false
-                            if (profile != null) {
-                                botName = profile.name
-                                settings.botName = profile.name
-                                if (profile.uin.isNotBlank()) {
-                                    botContact = profile.uin
-                                    settings.botContact = profile.uin
-                                }
-                            } else {
-                                Toast.makeText(context, "获取失败，请检查网络", Toast.LENGTH_SHORT).show()
-                            }
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://q.qq.com/qqbot/")
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(intent) }.onFailure {
+                            Toast.makeText(context, "无法打开浏览器，请手动访问 q.qq.com", Toast.LENGTH_SHORT).show()
                         }
                     }
                 ) {
-                    Text("重新获取")
+                    Text("打开 QQ 开放平台")
                 }
-            } else {
-                OutlinedButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                        clipboard?.setPrimaryClip(ClipData.newPlainText("机器人", botContact))
-                        // QQ 的入口 Activity 不带 LAUNCHER 类别，getLaunchIntentForPackage 会返回 null，
-                        // 因此按「包名 + LAUNCHER → 显式入口 → 系统查询」逐个尝试
-                        // 顺序很关键：ACTION_MAIN + 包名会命中 QQ 的多个入口（含应用分身），
-                        // 在小米机型上会弹出选择框，因此显式入口优先
-                        val candidates = listOfNotNull(
-                            Intent().setClassName(
-                                "com.tencent.mobileqq",
-                                "com.tencent.mobileqq.activity.SplashActivity"
-                            ),
-                            context.packageManager.getLaunchIntentForPackage("com.tencent.mobileqq"),
-                            Intent(Intent.ACTION_MAIN)
-                                .setPackage("com.tencent.mobileqq")
-                                .addCategory(Intent.CATEGORY_LAUNCHER)
-                        )
-                        var opened = false
-                        for (candidate in candidates) {
-                            candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            if (runCatching { context.startActivity(candidate) }.isSuccess) {
-                                opened = true
-                                break
-                            }
-                        }
-                        Toast.makeText(
-                            context,
-                            if (opened) {
-                                "已复制「$botContact」，请在 QQ 中搜索并私聊"
-                            } else {
-                                "已复制「$botContact」，请手动打开 QQ 搜索并私聊"
-                            },
-                            Toast.LENGTH_LONG
-                        ).show()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("复制号码并打开 QQ")
-                }
-            }
-            Text(
-                text = "提示：机器人空闲 3 分钟后会自动停止，需要时回来点一下「启动机器人」即可。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            // 进阶设置：默认折叠，避免新手面对一堆密钥字段
-            var showBotAdvanced by remember { mutableStateOf(false) }
-            TextButton(onClick = { showBotAdvanced = !showBotAdvanced }) {
-                Text(if (showBotAdvanced) "收起进阶设置" else "进阶设置（使用自己的机器人）")
-            }
-            if (showBotAdvanced) {
                 Text(
-                    text = "应用已内置可用的机器人凭据，一般无需修改。只有自建机器人时才需要填写下面两项。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "② 在「开发设置」里复制 AppID 与 AppSecret，填到下面",
+                    style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
                     value = botAppId,
@@ -874,21 +723,174 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                 OutlinedTextField(
                     value = botSecret,
                     onValueChange = { botSecret = it },
-                    label = { Text("ClientSecret") },
+                    label = { Text("AppSecret（ClientSecret）") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedButton(
+                Button(
                     onClick = {
-                        if (botAppId.isNotBlank()) settings.botAppId = botAppId
-                        if (botSecret.isNotBlank()) settings.botSecret = botSecret
+                        if (botAppId.isBlank() || botSecret.isBlank()) {
+                            Toast.makeText(context, "请先填写 AppID 与 AppSecret", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        scope.launch {
+                            verifying = true
+                            val profile = withContext(Dispatchers.IO) {
+                                runCatching { QqBotApi.fetchProfile(botAppId, botSecret) }.getOrNull()
+                            }
+                            verifying = false
+                            if (profile == null) {
+                                Toast.makeText(
+                                    context,
+                                    "验证失败：请检查 AppID / AppSecret 是否正确，以及网络是否可用",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                settings.botAppId = botAppId
+                                settings.botSecret = botSecret
+                                settings.botName = profile.name
+                                settings.botContact = profile.uin
+                                botName = profile.name
+                                botContact = profile.uin
+                                botConfigured = true
+                                Toast.makeText(
+                                    context,
+                                    "验证通过：${profile.name}（QQ ${profile.uin}）",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (verifying) "正在验证…" else "验证并保存")
+                }
+                Text(
+                    text = "③ 回到开放平台，把你自己加入「沙箱 / 测试用户」，否则私聊机器人不会有响应",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                // 已配置：只展示结果与启动入口
+                Text(
+                    text = "机器人：${botName.ifBlank { "已配置" }}" +
+                        if (botContact.isNotBlank()) "（QQ $botContact）" else "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                val botRunning = botStatus.startsWith("运行中") || botStatus.contains("已鉴权")
+                Text(
+                    text = "状态：$botStatus",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (botRunning) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+                Button(
+                    onClick = {
+                        val enable = !botEnabled
+                        settings.botEnabled = enable
+                        botEnabled = enable
+                        val serviceIntent = Intent(context, QqBotService::class.java)
+                        if (enable) {
+                            ContextCompat.startForegroundService(context, serviceIntent)
+                            Toast.makeText(context, "机器人已启动，去 QQ 私聊它吧", Toast.LENGTH_SHORT).show()
+                        } else {
+                            context.stopService(serviceIntent)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (botEnabled) "停止机器人" else "启动机器人")
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "三步开始使用",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text("① 点击上方「启动机器人」", style = MaterialTheme.typography.bodySmall)
+                    Text("② 复制下方机器人号码，在 QQ 里搜索并私聊它", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = "③ 把群消息「合并转发」给它，或直接发文字、图片",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (botContact.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("机器人", botContact))
+                            val candidates = listOfNotNull(
+                                Intent().setClassName(
+                                    "com.tencent.mobileqq",
+                                    "com.tencent.mobileqq.activity.SplashActivity"
+                                ),
+                                context.packageManager.getLaunchIntentForPackage("com.tencent.mobileqq"),
+                                Intent(Intent.ACTION_MAIN)
+                                    .setPackage("com.tencent.mobileqq")
+                                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                            )
+                            var opened = false
+                            for (candidate in candidates) {
+                                candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                if (runCatching { context.startActivity(candidate) }.isSuccess) {
+                                    opened = true
+                                    break
+                                }
+                            }
+                            Toast.makeText(
+                                context,
+                                if (opened) {
+                                    "已复制「$botContact」，请在 QQ 中搜索并私聊"
+                                } else {
+                                    "已复制「$botContact」，请手动打开 QQ 搜索并私聊"
+                                },
+                                Toast.LENGTH_LONG
+                            ).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("复制号码并打开 QQ")
+                    }
+                }
+                Text(
+                    text = "提示：机器人空闲 3 分钟后会自动停止，需要时回来点一下「启动机器人」即可。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(
+                    onClick = {
                         val serviceIntent = Intent(context, QqBotService::class.java)
                         context.stopService(serviceIntent)
-                        ContextCompat.startForegroundService(context, serviceIntent)
-                        Toast.makeText(context, "已按新凭据重启机器人", Toast.LENGTH_SHORT).show()
+                        settings.botEnabled = false
+                        botEnabled = false
+                        botConfigured = false
                     }
                 ) {
-                    Text("保存凭据并重启机器人")
+                    Text("更换机器人（重新填写 AppID / AppSecret）")
+                }
+            }
+
+            // 进阶设置：保留电池优化与自动拉起
+            var showBotAdvanced by remember { mutableStateOf(false) }
+            TextButton(onClick = { showBotAdvanced = !showBotAdvanced }) {
+                Text(if (showBotAdvanced) "收起进阶设置" else "进阶设置（后台保活）")
+            }
+            if (showBotAdvanced) {
+                if (botConfigured) {
+                    OutlinedButton(
+                        onClick = {
+                            val serviceIntent = Intent(context, QqBotService::class.java)
+                            context.stopService(serviceIntent)
+                            ContextCompat.startForegroundService(context, serviceIntent)
+                            Toast.makeText(context, "已重启机器人", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Text("重启机器人")
+                    }
                 }
                 OutlinedButton(
                     onClick = {
