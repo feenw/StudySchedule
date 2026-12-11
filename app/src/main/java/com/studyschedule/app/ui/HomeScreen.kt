@@ -824,7 +824,8 @@ private fun ScheduleCard(
         displayTime(item, zone)
     }
     val now = System.currentTimeMillis()
-    val deadline = ScheduleTime.effectiveEnd(item)
+    // 只有开始时间的事件也要有临期警示：没有结束时间时退化为开始时间
+    val deadline = ScheduleTime.warnDeadline(item, zone)
     val remaining = if (deadline != null && deadline > now) deadline - now else null
     val level = if (isPast) {
         Urgency.NONE
@@ -832,7 +833,7 @@ private fun ScheduleCard(
         Urgency.level(remaining, warnRedDays, warnOrangeDays)
     }
     val urgentLabel = if (level > 0 && remaining != null) {
-        Urgency.label(remaining)
+        if (item.endTime == null) Urgency.startLabel(remaining) else Urgency.label(remaining)
     } else {
         null
     }
