@@ -2,6 +2,7 @@ package com.studyschedule.app
 
 import com.studyschedule.app.ui.Urgency
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class UrgencyTest {
@@ -45,5 +46,49 @@ class UrgencyTest {
         // 橙阈值误设小于红阈值时，按红阈值判断，不出现“红区间外却是橙”的错乱
         assertEquals(Urgency.RED, Urgency.level(2 * day, redDays = 5, orangeDays = 1))
         assertEquals(Urgency.NONE, Urgency.level(6 * day, redDays = 5, orangeDays = 1))
+    }
+
+    // ---- 以下为「只有开始时间的事件没有临期警示」这一缺陷的回归用例 ----
+
+    private fun entity(
+        start: Long,
+        end: Long? = null,
+        undated: Boolean = false
+    ) = com.studyschedule.app.data.ScheduleItemEntity(
+        title = "测试日程",
+        startTime = start,
+        endTime = end,
+        undated = undated
+    )
+
+    @Test
+    fun warnDeadlineFallsBackToStartWhenNoEndTime() {
+        val start = System.currentTimeMillis() + 3600_000L
+        assertEquals(start, com.studyschedule.app.data.ScheduleTime.warnDeadline(entity(start)))
+    }
+
+    @Test
+    fun warnDeadlinePrefersEndTime() {
+        val start = System.currentTimeMillis()
+        val end = start + 3 * 3600_000L
+        assertEquals(end, com.studyschedule.app.data.ScheduleTime.warnDeadline(entity(start, end)))
+    }
+
+    @Test
+    fun warnDeadlineIsNullForUndatedItems() {
+        val now = System.currentTimeMillis()
+        assertNull(com.studyschedule.app.data.ScheduleTime.warnDeadline(entity(now, undated = true)))
+    }
+
+    @Test
+    fun startLabelForEventsWithoutDeadline() {
+        assertEquals("今天开始", Urgency.startLabel(38 * 60_000L))
+        assertEquals("4 天后开始", Urgency.startLabel(4 * day + 5 * 3600 * 1000L))
+    }
+
+    @Test
+    fun eventTonightIsRed() {
+        // 今天 20:00 的会议，剩不到 1 小时 → 红色
+        assertEquals(Urgency.RED, Urgency.level(38 * 60_000L, redDays = 2, orangeDays = 5))
     }
 }
