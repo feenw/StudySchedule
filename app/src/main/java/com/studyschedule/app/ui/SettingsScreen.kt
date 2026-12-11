@@ -749,15 +749,17 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                         clipboard?.setPrimaryClip(ClipData.newPlainText("机器人", botContact))
                         // QQ 的入口 Activity 不带 LAUNCHER 类别，getLaunchIntentForPackage 会返回 null，
                         // 因此按「包名 + LAUNCHER → 显式入口 → 系统查询」逐个尝试
+                        // 顺序很关键：ACTION_MAIN + 包名会命中 QQ 的多个入口（含应用分身），
+                        // 在小米机型上会弹出选择框，因此显式入口优先
                         val candidates = listOfNotNull(
-                            Intent(Intent.ACTION_MAIN)
-                                .setPackage("com.tencent.mobileqq")
-                                .addCategory(Intent.CATEGORY_LAUNCHER),
                             Intent().setClassName(
                                 "com.tencent.mobileqq",
                                 "com.tencent.mobileqq.activity.SplashActivity"
                             ),
-                            context.packageManager.getLaunchIntentForPackage("com.tencent.mobileqq")
+                            context.packageManager.getLaunchIntentForPackage("com.tencent.mobileqq"),
+                            Intent(Intent.ACTION_MAIN)
+                                .setPackage("com.tencent.mobileqq")
+                                .addCategory(Intent.CATEGORY_LAUNCHER)
                         )
                         var opened = false
                         for (candidate in candidates) {
