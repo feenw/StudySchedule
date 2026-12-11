@@ -12,6 +12,57 @@ object QqBotApi {
 
     private val http = OkHttpClient()
 
+    /** 机器人自身信息：名称与 QQ 号（用于引导用户去 QQ 里找到它） */
+    data class BotProfile(val name: String, val uin: String)
+
+    /**
+     * 查询机器人自身信息。
+     * 先用 AppID/Secret 换取 access_token，再调用 /users/@me。
+     * 名称取 username，QQ 号从 share_url 的 robot_uin 参数解析。
+     */
+    fun fetchProfile(appId: String, secret: String): BotProfile? {
+        val token = fetchToken(appId, secret) ?: return null
+        return fetchProfileWithToken(token)
+    }
+
+    fun fetchProfileWithToken(token: String): BotProfile? {
+        if (token.isBlank()) return null
+        val request = Request.Builder()
+            .url("https://api.sgroup.qq.com/users/@me")
+            .header("Authorization", "QQBot $token")
+            .get()
+            .build()
+        return runCatching {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val body = response.body?.string().orEmpty()
+                val json = JSONObject(body)
+                val name = json.optString("username")
+                val share = json.optString("share_url")
+                val uin = Regex("robot_uin=(\\d+)").find(share)?.groupValues?.getOrNull(1).orEmpty()
+                if (name.isBlank() && uin.isBlank()) null else BotProfile(name, uin)
+            }
+        }.getOrNull()
+    }
+
+    private fun fetchToken(appId: String, secret: String): String? {
+        if (appId.isBlank() || secret.isBlank()) return null
+        val payload = JSONObject()
+            .put("appId", appId)
+            .put("clientSecret", secret)
+        val request = Request.Builder()
+            .url("https://bots.qq.com/app/getAppAccessToken")
+            .post(payload.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        return runCatching {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                JSONObject(response.body?.string().orEmpty()).optString("access_token")
+                    .takeIf { it.isNotBlank() }
+            }
+        }.getOrNull()
+    }
+
     fun replyC2C(openId: String, msgId: String, content: String) {
         val token = QqBotRuntime.accessToken
         if (token.isBlank() || openId.isBlank()) return
