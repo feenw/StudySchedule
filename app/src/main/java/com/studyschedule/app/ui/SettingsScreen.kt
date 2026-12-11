@@ -696,8 +696,9 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
 
             Button(
                 onClick = {
-                    settings.botAppId = botAppId
-                    settings.botSecret = botSecret
+                    // 只在非空时写回，避免误把已有凭据覆盖成空
+                    if (botAppId.isNotBlank()) settings.botAppId = botAppId
+                    if (botSecret.isNotBlank()) settings.botSecret = botSecret
                     val enable = !botEnabled
                     settings.botEnabled = enable
                     botEnabled = enable
@@ -879,8 +880,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenGuide: () -> Unit) {
                 )
                 OutlinedButton(
                     onClick = {
-                        settings.botAppId = botAppId
-                        settings.botSecret = botSecret
+                        if (botAppId.isNotBlank()) settings.botAppId = botAppId
+                        if (botSecret.isNotBlank()) settings.botSecret = botSecret
                         val serviceIntent = Intent(context, QqBotService::class.java)
                         context.stopService(serviceIntent)
                         ContextCompat.startForegroundService(context, serviceIntent)
